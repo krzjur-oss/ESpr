@@ -1,19 +1,19 @@
 # E-Sprawozdania — Kreator Sprawozdań Szkolnych (Local-First PWA)
 
-**Aktualna wersja:** `1.8.2` (listopad 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
+**Aktualna wersja:** `1.8.3` (listopad 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
 
 Aplikacja webowa w modelu Local-First PWA (działająca offline w przeglądarce po wczytaniu zasobów przez Service Worker) dla nauczycieli, wychowawców, specjalistów i dyrektorów szkół do tworzenia, archiwizowania, podglądu A4, bezpośredniego eksportu PDF oraz drukowania sprawozdań semestralnych i rocznych.
 
 > **Status prawny dokumentów:** E‑Sprawozdania jest narzędziem pomocniczym do przygotowywania roboczych kart, zestawień i sprawozdań. Nie zastępuje dzienników, arkuszy ocen ani innej dokumentacji, której prowadzenie, treść, forma, podpisy i przechowywanie wynikają z przepisów prawa lub procedur placówki. Przed wykorzystaniem dokumentu należy zweryfikować jego zgodność z wymaganiami dyrektora i szkoły.
 
-## Najważniejsze funkcje (v1.8.2)
+## Najważniejsze funkcje (v1.8.3)
 
 - **6 typów roboczych dokumentów szkolnych:** Karta efektów nauczania, Zbiorcze sprawozdanie koordynatora, Karta informacyjna nauczyciela, Podsumowanie efektów pracy specjalisty (6 ról), Uzasadnienie nieklasyfikowania (NKL) oraz Uzasadnienie oceny niedostatecznej (NDST).
-- **Bezpośredni eksport PDF z paskiem postępu:** Generowanie i pobieranie pojedynczych kart, zaznaczonych kompletów oraz raportów zbiorczych klas jako pliki `.pdf` (`jsPDF` + `html2canvas-pro`) z adaptacyjnym skalowaniem wysokich kart i zachowaniem systemowego drukowania tekstowego A4.
-- **Kopia zapasowa JSON oraz archiwum `.zip` (limit importu 25 MiB):** Eksport pełnej kopii lub kopii zawężonej do wybranego roku szkolnego z podglądem szacowanego rozmiaru oraz bezpieczne przywracanie ze strumieniową ochroną dekompresji.
+- **Bezpośredni eksport PDF z paskiem postępu:** Generowanie i pobieranie pojedynczych kart, zaznaczonych kompletów oraz raportów zbiorczych klas jako pliki `.pdf` (`jsPDF` + `html2canvas-pro`) z adaptacyjnym skalowaniem wysokich kart, możliwością anulowania (limit 40 arkuszy na przebieg), zwalnianiem pamięci i zachowaniem systemowego drukowania tekstowego A4.
+- **Kopia zapasowa JSON oraz archiwum `.zip` (limit importu 25 MiB):** Eksport pełnej kopii lub kopii zawężonej do wybranego roku szkolnego z opóźnionym (nieblokującym) podglądem rozmiaru, osobnym śledzeniem pełnych i częściowych eksportów oraz bezpiecznym przywracaniem ze strumieniową ochroną dekompresji.
 - **Archiwum lat szkolnych i blokada kart:** Filtrowanie i sortowanie dokumentów, przenoszenie kart na nowy rok szkolny, wskaźnik ostatniej modyfikacji oraz blokada zatwierdzonych lub archiwalnych dokumentów (`Zablokuj (archiwum)`).
 - **Nadzór dyrektora:** Eksport podpisanych paczek sprawozdań, porównywanie zmian wersji oraz automatyczne sprawozdania zbiorcze dla każdej klasy.
-- **Architektura Local-First i przejrzystość RODO:** Treści formularzy i dokumentów zapisywane są lokalnie w `IndexedDB` z kontrolą rewizji (bez wysyłania treści dokumentów na serwer i bez automatycznego szyfrowania plików kopii), z lokalnymi fontami oraz obowiązkową zgodą startową (Regulamin RODO, Licencja WLDE, nota o kopiach zapasowych).
+- **Architektura Local-First i przejrzystość RODO:** Treści formularzy i dokumentów zapisywane są lokalnie w `IndexedDB` z kontrolą rewizji (bez wysyłania treści dokumentów na serwer i bez automatycznego szyfrowania plików kopii), z lokalnymi fontami, bezpiecznym odzyskiwaniem bazy bez ślepego nadpisywania, kontrolowanym banerem aktualizacji PWA oraz obowiązkową zgodą startową (Regulamin RODO, Licencja WLDE, nota o kopiach zapasowych).
 
 ## Publikacja na GitHub Pages
 
@@ -26,7 +26,9 @@ Repozytorium jest gotowe do automatycznej publikacji na **GitHub Pages** dzięki
 4. Po zakończeniu pracy workflow **Publikacja na GitHub Pages** aplikacja będzie dostępna pod adresem:
    `https://<twoja-nazwa-uzytkownika>.github.io/<nazwa-repozytorium>/`
 
-> **Własna domena (Custom Domain):** Jeśli podepniesz własną domenę w ustawieniach GitHub Pages, ustaw zmienną środowiskową `VITE_BASE_PATH=/` w konfiguracji budowania lub w workflow.
+> **Własna domena (Custom Domain) i podgląd linków (`og:image`):** Jeśli podepniesz własną domenę w ustawieniach GitHub Pages, ustaw zmienną środowiskową `VITE_BASE_PATH=/` oraz opcjonalnie `VITE_SITE_URL=https://twoja-domena.pl`, aby podczas budowania wygenerować bezwzględne adresy `og:image` i `twitter:image`.
+
+> **Uwaga dotycząca bezpieczeństwa nagłówków (CSP / `frame-ancestors`):** Polityka CSP w `index.html` jest dostarczana w znaczniku `<meta>`, który zgodnie ze standardem nie obsługuje dyrektywy `frame-ancestors`. Na hostingu statycznym (np. GitHub Pages) nie ma możliwości ustawienia własnych nagłówków odpowiedzi HTTP `Content-Security-Policy: frame-ancestors 'none'` ani `X-Frame-Options` — pełną ochronę przed osadzaniem w ramce (`clickjacking`) można dodać wyłącznie przy publikacji za własnym serwerem HTTP lub reverse proxy.
 
 ## Uruchomienie lokalne i weryfikacja
 
@@ -43,7 +45,7 @@ npm test
 npm run build
 ```
 
-## Licencja, regulamin i historia zmian
+## Licencja, regulamin, raporty i historia zmian
 
 Program jest udostępniany **bezpłatnie dla nauczycieli, specjalistów szkolnych, placówek oświatowych oraz do użytku domowego** na warunkach dokumentu **Ograniczona licencja bezpłatnego użytku edukacyjnego i prywatnego (WLDE)** (historycznie WLDE — nie jest to licencja wolnego oprogramowania ani open source; komponenty zewnętrzne podlegają własnym licencjom).
 
@@ -51,5 +53,6 @@ Program jest udostępniany **bezpłatnie dla nauczycieli, specjalistów szkolnyc
 - Szczegóły licencji: [`LICENSE.md`](./LICENSE.md)
 - Noty licencyjne komponentów zewnętrznych: [`public/THIRD_PARTY_NOTICES.txt`](./public/THIRD_PARTY_NOTICES.txt)
 - Regulamin i Polityka Prywatności (RODO / IndexedDB): [`REGULAMIN.md`](./REGULAMIN.md)
+- Raport audytu i poprawek `1.8.3`: [`docs/RAPORT_AUDYTU_I_NAPRAW_1.8.3.md`](./docs/RAPORT_AUDYTU_I_NAPRAW_1.8.3.md)
 
 **Autor:** mgr Krzysztof Jureczek (`kjureczek@proton.me` · `github.com/krzjur-oss`)

@@ -4,6 +4,21 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.3] — listopad 2026
+
+**Ochrona danych przy odzyskiwaniu IndexedDB, baner aktualizacji PWA oraz optymalizacja PDF i kopii**
+
+Zabezpieczono odzyskiwanie zapisu przed nadpisaniem istniejących danych w IndexedDB, dodano kontrolowany przez użytkownika baner aktualizacji PWA, rozdzielono znacznik pełnej i częściowej kopii zapasowej oraz zoptymalizowano zużycie pamięci PDF i podgląd rozmiaru kopii.
+
+- Zabezpieczono ponowną próbę zapisu do `IndexedDB` (`retryIndexedDbPersistence`) przed ślepym nadpisaniem istniejących w bazie danych po przejściowym błędzie odczytu — przy wykryciu zapisanych danych w bazie program przywraca stan z `IndexedDB` albo wymaga jawnego potwierdzenia z obowiązkowym pobraniem kopii JSON.
+- Wprowadzono kontrolowany przez użytkownika baner aktualizacji PWA z blokadą lub odroczeniem podczas generowania PDF, w trybie awaryjnym RAM, przy konflikcie zapisu, przed akceptacją regulaminu oraz przy otwartych oknach dialogowych, wraz z oczekiwaniem na zakończenie zapisu przed przeładowaniem Service Workera.
+- Rozdzielono śledzenie pełnych i częściowych (zawężonych do wybranego roku szkolnego lub bez baz dodatkowych) eksportów JSON/ZIP (`lastPartialBackupExportAt`), dzięki czemu eksport częściowy nie wycisza 14-dniowego przypomnienia o pełnej kopii zapasowej, oraz zoptymalizowano wyliczanie rozmiaru kopii w zakładce „Kopia JSON” z użyciem opóźnienia (debounce).
+- Usunięto wyścig przy imporcie własnych wniosków i szablonów (aktualizator funkcyjny `setState`), dodano międzykartowe zwalnianie połączeń przed `deleteDatabase`, czytelny komunikat o kolejkowaniu usunięcia w przeglądarce oraz obowiązkową próbę pobrania kopii przed resetem w `ErrorBoundary`, zamykanie osieroconych połączeń po `onblocked`/`onerror` i ostrzeżenie przy braku zapisu zgody startowej (`persistedAnywhere === false`).
+- W eksporcie PDF wprowadzono zwalnianie buforów `canvas` (`width = 0`), kompresję JPEG `0.92` z fallbackiem PNG, anulowanie pracy (`AbortSignal` + przycisk „Anuluj”) i limit `40` arkuszy na jedno uruchomienie, a we wszystkich nazwach plików eksportu zastosowano lokalną datę kalendarzową (`formatLocalDateTag`).
+- Uporządkowano strukturę repozytorium (przeniesiono historyczne raporty do `docs/`, usunięto `public/assets/`, `docs/aistudio/`, `bun.lock`, nieużywany alias `@/*` oraz względne `og:image`/`twitter:image` przy braku publicznego adresu `VITE_SITE_URL`), udokumentowano ograniczenie `<meta>` CSP (`frame-ancestors`) i rozbudowano testy Vitest.
+
+---
+
 ## [1.8.2] — listopad 2026
 
 **Spójność akceptacji regulaminu, eksport zawężony do roku, bezpieczeństwo PDF/ZIP/nadzoru i CSP**

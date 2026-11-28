@@ -50,6 +50,7 @@ interface DirectorSupervisionViewProps {
   onGenerateBatchPdf: () => void;
   isGeneratingPdf?: boolean;
   pdfProgress?: PdfExportProgress | null;
+  onCancelPdf?: () => void;
 }
 
 function formatClassesNoun(count: number): string {
@@ -85,6 +86,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
   onGenerateBatchPdf,
   isGeneratingPdf = false,
   pdfProgress = null,
+  onCancelPdf,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sidebarTab, setSidebarTab] = useState<'classes' | 'teachers'>('classes');
@@ -438,7 +440,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                 </span>
               </div>
               {isGeneratingPdf && pdfProgress && (
-                <PdfProgressBar progress={pdfProgress} compact />
+                <PdfProgressBar progress={pdfProgress} compact onCancel={onCancelPdf} />
               )}
               <button
                 type="button"

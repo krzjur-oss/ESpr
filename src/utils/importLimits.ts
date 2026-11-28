@@ -49,6 +49,13 @@ export function formatFileSizeMiB(bytes: number): string {
 export const OVERSIZED_BACKUP_RECOVERY_HINT =
   'Aby zmieścić dane w limicie aplikacji, w sesji źródłowej wybierz w zakładce „Kopia JSON” eksport wybranego roku szkolnego albo wyeksportuj osobno paczki nadzoru dla dyrektora lub samą bazę wniosków i szablonów.';
 
+export function formatLocalDateTag(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function validateImportFileMetadata(
   file: Pick<File, 'name' | 'size'>,
   options?: { allowZip?: boolean }

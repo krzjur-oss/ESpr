@@ -21,6 +21,7 @@ import {
   buildBackupZipBytes,
   buildBackupZipWithStats,
   exportStateAsZip,
+  exportStateAsZipWithSummary,
   extractBackupJsonFromZip,
   readValidatedBackupFileForImport,
 } from '../zipBackup';
@@ -469,5 +470,58 @@ describe('ZIP backup export & secure restore', () => {
       expect(res.jsonText.length).toBe(targetPayload.length);
     }
     expect(elapsedMs).toBeLessThan(10_000);
+  });
+
+  it('F-03: częściowy eksport .zip (zawężony do roku) zapisuje lastPartialBackupExportAt bez wyciszania przypomnienia o pełnej kopii', () => {
+    const state = createRichTestState();
+    const origDoc = globalThis.document;
+    const origUrl = globalThis.URL;
+
+    Object.defineProperty(globalThis, 'document', {
+      value: {
+        createElement: () => ({
+          href: '',
+          download: '',
+          style: {},
+          click: () => {},
+          remove: () => {},
+        }),
+        body: { appendChild: () => {} },
+      },
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, 'URL', {
+      value: {
+        createObjectURL: () => 'blob:partial-zip',
+        revokeObjectURL: () => {},
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      const summary = exportStateAsZipWithSummary(state, {
+        schoolYear: '2026/2027',
+        includeRelatedBases: false,
+      });
+      expect(summary.ok).toBe(true);
+      expect(summary.isFullBackup).toBe(false);
+
+      const meta = getBackupReminderMeta();
+      expect(meta.lastBackupExportAt).toBeNull();
+      expect(meta.lastPartialBackupExportAt).not.toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        value: origDoc,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, 'URL', {
+        value: origUrl,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 });

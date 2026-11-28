@@ -43,6 +43,7 @@ import {
   MAX_IMPORT_FILE_MIB,
   MAX_IMPORT_JSON_CHARS,
   evaluateBackupExportSize,
+  formatLocalDateTag,
 } from './importLimits';
 import { buildTeacherKey } from './supervision';
 
@@ -870,8 +871,15 @@ export interface TermsAcceptanceRecord {
   version: string;
 }
 
+export interface TermsAcceptanceSaveResult extends TermsAcceptanceRecord {
+  persistedToIndexedDb: boolean;
+  persistedToLocalStorage: boolean;
+  persistedAnywhere: boolean;
+}
+
 export interface BackupReminderMeta {
   lastBackupExportAt: string | null;
+  lastPartialBackupExportAt?: string | null;
   snoozedUntil: string | null;
 }
 
@@ -911,6 +919,7 @@ interface MetaRecord<T = unknown> {
 const TAB_INSTANCE_ID = createId();
 
 let dbPromise: Promise<IDBDatabase> | null = null;
+let activeDbConnection: IDBDatabase | null = null;
 let lastPersistedState: AppState | null = null;
 let currentKnownRevision = 0;
 let currentStorageBackend: StorageBackend = 'indexeddb';
@@ -920,6 +929,7 @@ let pendingStateToSave: AppState | null = null;
 let currentSaveStatus: SaveStatus = 'saved';
 let cachedBackupReminderMeta: BackupReminderMeta = {
   lastBackupExportAt: null,
+  lastPartialBackupExportAt: null,
   snoozedUntil: null,
 };
 
@@ -968,10 +978,21 @@ function getBroadcastChannel(): BroadcastChannel | null {
       sharedBroadcastChannel = new BC(BROADCAST_CHANNEL_NAME);
       sharedBroadcastChannel.onmessage = (event: MessageEvent) => {
         const data = event.data as { type?: string; tabId?: string; revision?: number } | null;
-        if (data?.type === 'state_saved' && data.tabId && data.tabId !== TAB_INSTANCE_ID) {
+        if (!data?.tabId || data.tabId === TAB_INSTANCE_ID) return;
+        if (data.type === 'state_saved') {
           for (const listener of crossTabListeners) {
             listener({ revision: data.revision });
           }
+        } else if (data.type === 'release_db_for_recovery') {
+          if (activeDbConnection) {
+            try {
+              activeDbConnection.close();
+            } catch {
+              // Ignore close errors during cross-tab recovery release
+            }
+            activeDbConnection = null;
+          }
+          dbPromise = null;
         }
       };
     } catch {
@@ -993,6 +1014,20 @@ export function notifyOtherTabsSaved(revision?: number): void {
     });
   } catch {
     // Ignore closed channel or unsupported structured clone errors
+  }
+}
+
+function notifyOtherTabsReleaseDb(): void {
+  const ch = getBroadcastChannel();
+  if (!ch) return;
+  try {
+    ch.postMessage({
+      type: 'release_db_for_recovery',
+      tabId: TAB_INSTANCE_ID,
+      timestamp: Date.now(),
+    });
+  } catch {
+    // Ignore closed channel errors
   }
 }
 
@@ -1079,6 +1114,7 @@ function openDatabase(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
 
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+    let settled = false;
     const request = idb.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = () => {
@@ -1103,22 +1139,46 @@ function openDatabase(): Promise<IDBDatabase> {
 
     request.onsuccess = () => {
       const db = request.result;
+      if (settled) {
+        try {
+          db.close();
+        } catch {
+          // Close orphaned connection if promise already rejected onblocked/onerror
+        }
+        return;
+      }
+      settled = true;
+      activeDbConnection = db;
       db.onversionchange = () => {
-        db.close();
+        try {
+          db.close();
+        } catch {
+          // Ignore close errors
+        }
+        if (activeDbConnection === db) {
+          activeDbConnection = null;
+        }
         dbPromise = null;
       };
       db.onclose = () => {
+        if (activeDbConnection === db) {
+          activeDbConnection = null;
+        }
         dbPromise = null;
       };
       resolve(db);
     };
 
     request.onerror = () => {
+      if (settled) return;
+      settled = true;
       dbPromise = null;
       reject(request.error ?? new Error('Failed to open IndexedDB'));
     };
 
     request.onblocked = () => {
+      if (settled) return;
+      settled = true;
       dbPromise = null;
       reject(new Error('IndexedDB open request blocked'));
     };
@@ -1268,11 +1328,15 @@ function selectLatestTermsAcceptanceRecord(
 
 function sanitizeBackupReminderMetaRecord(raw: unknown): BackupReminderMeta {
   if (!isPlainObject(raw)) {
-    return { lastBackupExportAt: null, snoozedUntil: null };
+    return { lastBackupExportAt: null, lastPartialBackupExportAt: null, snoozedUntil: null };
   }
   const lastBackup =
     typeof raw.lastBackupExportAt === 'string' && raw.lastBackupExportAt.trim()
       ? sanitizeIsoDate(raw.lastBackupExportAt, '') || null
+      : null;
+  const lastPartialBackup =
+    typeof raw.lastPartialBackupExportAt === 'string' && raw.lastPartialBackupExportAt.trim()
+      ? sanitizeIsoDate(raw.lastPartialBackupExportAt, '') || null
       : null;
   const snoozed =
     typeof raw.snoozedUntil === 'string' && raw.snoozedUntil.trim()
@@ -1280,6 +1344,7 @@ function sanitizeBackupReminderMetaRecord(raw: unknown): BackupReminderMeta {
       : null;
   return {
     lastBackupExportAt: lastBackup,
+    lastPartialBackupExportAt: lastPartialBackup,
     snoozedUntil: snoozed,
   };
 }
@@ -1297,6 +1362,10 @@ function pickLatestIsoDate(a: string | null, b: string | null): string | null {
 function mergeBackupReminderMeta(a: BackupReminderMeta, b: BackupReminderMeta): BackupReminderMeta {
   return {
     lastBackupExportAt: pickLatestIsoDate(a.lastBackupExportAt, b.lastBackupExportAt),
+    lastPartialBackupExportAt: pickLatestIsoDate(
+      a.lastPartialBackupExportAt ?? null,
+      b.lastPartialBackupExportAt ?? null
+    ),
     snoozedUntil: pickLatestIsoDate(a.snoozedUntil, b.snoozedUntil),
   };
 }
@@ -1313,29 +1382,34 @@ function readLocalTermsAcceptance(): TermsAcceptanceRecord | null {
   }
 }
 
-function writeLocalTermsAcceptance(record: TermsAcceptanceRecord | null): void {
+function writeLocalTermsAcceptance(record: TermsAcceptanceRecord | null): boolean {
   try {
     const ls = getLocalStorageApi();
-    if (!ls) return;
+    if (!ls) return false;
     if (!record) {
       ls.removeItem(TERMS_ACCEPTANCE_LS_KEY);
     } else {
       ls.setItem(TERMS_ACCEPTANCE_LS_KEY, JSON.stringify(record));
     }
+    return true;
   } catch {
-    // Ignore storage access errors
+    return false;
   }
 }
 
 function readLocalBackupReminderMeta(): BackupReminderMeta {
   try {
     const ls = getLocalStorageApi();
-    if (!ls) return { lastBackupExportAt: null, snoozedUntil: null };
+    if (!ls) {
+      return { lastBackupExportAt: null, lastPartialBackupExportAt: null, snoozedUntil: null };
+    }
     const raw = ls.getItem(BACKUP_REMINDER_LS_KEY);
-    if (!raw) return { lastBackupExportAt: null, snoozedUntil: null };
+    if (!raw) {
+      return { lastBackupExportAt: null, lastPartialBackupExportAt: null, snoozedUntil: null };
+    }
     return sanitizeBackupReminderMetaRecord(JSON.parse(raw));
   } catch {
-    return { lastBackupExportAt: null, snoozedUntil: null };
+    return { lastBackupExportAt: null, lastPartialBackupExportAt: null, snoozedUntil: null };
   }
 }
 
@@ -1374,15 +1448,16 @@ export function subscribeBackupReminderMeta(
   };
 }
 
-async function writeMetaRecordToDb(key: string, value: unknown): Promise<void> {
-  if (!getIndexedDbApi() || currentStorageBackend !== 'indexeddb') return;
+async function writeMetaRecordToDb(key: string, value: unknown): Promise<boolean> {
+  if (!getIndexedDbApi() || currentStorageBackend !== 'indexeddb') return false;
   try {
     const db = await openDatabase();
     const tx = db.transaction([STORE_META], 'readwrite');
     tx.objectStore(STORE_META).put({ key, value });
     await txDone(tx);
+    return true;
   } catch {
-    // Best-effort meta persistence; localStorage fallback preserves value
+    return false;
   }
 }
 
@@ -1478,7 +1553,11 @@ async function writeStateToDb(
         if (options?.resetBackupMeta) {
           metaStore.put({
             key: 'backupReminderMeta',
-            value: { lastBackupExportAt: null, snoozedUntil: null },
+            value: {
+              lastBackupExportAt: null,
+              lastPartialBackupExportAt: null,
+              snoozedUntil: null,
+            },
           });
         }
       } else {
@@ -1986,9 +2065,75 @@ export async function waitForPendingAppStateSave(): Promise<SaveResult> {
   return writeQueue;
 }
 
-export async function retryIndexedDbPersistence(state: AppState): Promise<SaveResult> {
+export type RetryPersistenceResult =
+  | SaveResult
+  | {
+      ok: false;
+      reason: 'existing_db_data';
+      dbRevision: number;
+      existingDocsCount: number;
+      error: string;
+    };
+
+export async function retryIndexedDbPersistence(
+  state: AppState,
+  options?: { forceOverwriteExistingDb?: boolean }
+): Promise<RetryPersistenceResult> {
+  const prevBackend = currentStorageBackend;
+  const prevStatus = currentSaveStatus;
+
+  if (!getIndexedDbApi()) {
+    currentStorageBackend = 'memory';
+    setSaveStatus('memory_only');
+    return {
+      ok: false,
+      reason: 'unavailable',
+      error: 'IndexedDB niedostępne w przeglądarce.',
+    };
+  }
+
   currentStorageBackend = 'indexeddb';
   dbPromise = null;
+
+  let dbRead: Awaited<ReturnType<typeof readIndexedDbStateOnly>>;
+  try {
+    dbRead = await readIndexedDbStateOnly();
+  } catch (err) {
+    currentStorageBackend = prevBackend;
+    setSaveStatus(prevStatus);
+    return {
+      ok: false,
+      reason: 'unavailable',
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Nie udało się odczytać bazy IndexedDB przed ponowieniem zapisu.',
+    };
+  }
+
+  if (dbRead.found && dbRead.state && !options?.forceOverwriteExistingDb) {
+    if (lastPersistedState !== null && dbRead.revision <= currentKnownRevision) {
+      const nonDestructiveRes = await saveAppStateImmediate(state);
+      if (nonDestructiveRes.ok) {
+        const legacy = readLegacyLocalStorageDetailed();
+        if (legacy.status === 'valid') {
+          clearLegacyLocalStorage();
+        }
+      }
+      return nonDestructiveRes;
+    }
+
+    currentStorageBackend = prevBackend;
+    setSaveStatus(prevStatus);
+    return {
+      ok: false,
+      reason: 'existing_db_data',
+      dbRevision: dbRead.revision,
+      existingDocsCount: dbRead.state.documents.length,
+      error: `W lokalnej bazie IndexedDB wykryto zapisane dane (${dbRead.state.documents.length} dok., rewizja ${dbRead.revision}). Wczytaj dane z bazy albo świadomie ją nadpisz po pobraniu kopii JSON.`,
+    };
+  }
+
   const res = await saveAppStateImmediate(state, {
     replaceAll: true,
     forceOverwriteRevision: true,
@@ -2004,22 +2149,40 @@ export async function retryIndexedDbPersistence(state: AppState): Promise<SaveRe
 
 export async function acceptTermsAndConditions(
   version: string = LEGAL_DOCUMENTS_VERSION
-): Promise<TermsAcceptanceRecord> {
+): Promise<TermsAcceptanceSaveResult> {
   const record: TermsAcceptanceRecord = {
     accepted: true,
     pending: false,
     acceptedAt: new Date().toISOString(),
     version,
   };
-  writeLocalTermsAcceptance(record);
-  await writeMetaRecordToDb('termsAcceptance', record);
-  return record;
+  const persistedToLocalStorage = writeLocalTermsAcceptance(record);
+  const persistedToIndexedDb = await writeMetaRecordToDb('termsAcceptance', record);
+  return {
+    ...record,
+    persistedToIndexedDb,
+    persistedToLocalStorage,
+    persistedAnywhere: persistedToIndexedDb || persistedToLocalStorage,
+  };
 }
 
 export async function recordBackupExportNow(): Promise<BackupReminderMeta> {
   const next: BackupReminderMeta = {
     lastBackupExportAt: new Date().toISOString(),
+    lastPartialBackupExportAt: cachedBackupReminderMeta.lastPartialBackupExportAt ?? null,
     snoozedUntil: null,
+  };
+  setCachedBackupReminderMeta(next);
+  writeLocalBackupReminderMeta(next);
+  await writeMetaRecordToDb('backupReminderMeta', next);
+  return next;
+}
+
+export async function recordPartialBackupExportNow(): Promise<BackupReminderMeta> {
+  const next: BackupReminderMeta = {
+    lastBackupExportAt: cachedBackupReminderMeta.lastBackupExportAt,
+    lastPartialBackupExportAt: new Date().toISOString(),
+    snoozedUntil: cachedBackupReminderMeta.snoozedUntil,
   };
   setCachedBackupReminderMeta(next);
   writeLocalBackupReminderMeta(next);
@@ -2033,6 +2196,7 @@ export async function snoozeBackupReminder(
   const snoozeMs = Math.max(1, days) * 24 * 60 * 60 * 1000;
   const next: BackupReminderMeta = {
     lastBackupExportAt: cachedBackupReminderMeta.lastBackupExportAt,
+    lastPartialBackupExportAt: cachedBackupReminderMeta.lastPartialBackupExportAt ?? null,
     snoozedUntil: new Date(Date.now() + snoozeMs).toISOString(),
   };
   setCachedBackupReminderMeta(next);
@@ -2125,7 +2289,11 @@ export async function resetAllStoredState(freshState: AppState): Promise<SaveRes
   clearLegacyLocalStorage();
   writeLocalTermsAcceptance(null);
   writeLocalBackupReminderMeta(null);
-  setCachedBackupReminderMeta({ lastBackupExportAt: null, snoozedUntil: null });
+  setCachedBackupReminderMeta({
+    lastBackupExportAt: null,
+    lastPartialBackupExportAt: null,
+    snoozedUntil: null,
+  });
   lastPersistedState = null;
   return saveAppStateImmediate(freshState, {
     replaceAll: true,
@@ -2161,6 +2329,8 @@ export type RecoveryWipeResult =
   | { ok: false; blocked: boolean; error: string };
 
 export async function wipeDatabaseForRecovery(): Promise<RecoveryWipeResult> {
+  notifyOtherTabsReleaseDb();
+
   if (dbPromise) {
     try {
       const existingDb = await dbPromise;
@@ -2169,6 +2339,20 @@ export async function wipeDatabaseForRecovery(): Promise<RecoveryWipeResult> {
       // Ignore pending open failures during recovery wipe
     }
     dbPromise = null;
+  }
+  if (activeDbConnection) {
+    try {
+      activeDbConnection.close();
+    } catch {
+      // Ignore close errors
+    }
+    activeDbConnection = null;
+  }
+
+  if (sharedBroadcastChannel) {
+    await new Promise<void>((resolve) => {
+      globalThis.setTimeout(resolve, 15);
+    });
   }
 
   const idb = getIndexedDbApi();
@@ -2188,7 +2372,8 @@ export async function wipeDatabaseForRecovery(): Promise<RecoveryWipeResult> {
           resolve({
             ok: false,
             blocked: true,
-            error: 'Zamknij pozostałe karty aplikacji i spróbuj ponownie.',
+            error:
+              'Usunięcie bazy jest zablokowane przez inną otwartą kartę aplikacji. Przeglądarka zakolejkowała operację — zamknij pozostałe karty E-Sprawozdania i odśwież stronę (baza zostanie wyczyszczona natychmiast po ich zamknięciu).',
           });
       } catch {
         resolve({
@@ -2206,10 +2391,15 @@ export async function wipeDatabaseForRecovery(): Promise<RecoveryWipeResult> {
 
   clearLegacyLocalStorage();
   writeLocalBackupReminderMeta(null);
-  setCachedBackupReminderMeta({ lastBackupExportAt: null, snoozedUntil: null });
+  setCachedBackupReminderMeta({
+    lastBackupExportAt: null,
+    lastPartialBackupExportAt: null,
+    snoozedUntil: null,
+  });
   lastPersistedState = null;
   currentKnownRevision = 0;
   dbPromise = null;
+  activeDbConnection = null;
   return { ok: true };
 }
 
@@ -2223,9 +2413,21 @@ export function resetStorageRuntimeForTests(): void {
   currentKnownRevision = 0;
   currentStorageBackend = 'indexeddb';
   currentSaveStatus = 'saved';
-  cachedBackupReminderMeta = { lastBackupExportAt: null, snoozedUntil: null };
+  cachedBackupReminderMeta = {
+    lastBackupExportAt: null,
+    lastPartialBackupExportAt: null,
+    snoozedUntil: null,
+  };
   writeQueue = Promise.resolve({ ok: true, revision: 0 });
   dbPromise = null;
+  if (activeDbConnection) {
+    try {
+      activeDbConnection.close();
+    } catch {
+      // Ignore close errors
+    }
+    activeDbConnection = null;
+  }
   if (sharedBroadcastChannel) {
     try {
       sharedBroadcastChannel.close();
@@ -2249,6 +2451,14 @@ export interface BackupJsonExportSummary {
   filename: string;
   byteLength: number;
   evaluation: BackupSizeEvaluation;
+  isFullBackup: boolean;
+}
+
+export function isFullBackupScope(options?: BackupScopeOptions): boolean {
+  const schoolYear = options?.schoolYear?.trim();
+  const isAllYears = !schoolYear || schoolYear === 'all';
+  const includesRelated = options?.includeRelatedBases ?? true;
+  return isAllYears && includesRelated;
 }
 
 export function getAvailableBackupSchoolYears(state: AppState): string[] {
@@ -2267,19 +2477,20 @@ export function createScopedBackupState(
   options?: BackupScopeOptions
 ): AppState {
   const schoolYear = options?.schoolYear?.trim();
-  if (!schoolYear || schoolYear === 'all') {
+  const isAllYears = !schoolYear || schoolYear === 'all';
+  const includeRelatedBases = options?.includeRelatedBases ?? true;
+  if (isAllYears && includeRelatedBases) {
     return state;
   }
 
-  const filteredDocuments = state.documents.filter(
-    (doc) => doc.schoolYear.trim() === schoolYear
-  );
+  const filteredDocuments = isAllYears
+    ? state.documents
+    : state.documents.filter((doc) => doc.schoolYear.trim() === schoolYear);
   const activeDocumentId =
     state.activeDocumentId && filteredDocuments.some((doc) => doc.id === state.activeDocumentId)
       ? state.activeDocumentId
       : filteredDocuments[0]?.id ?? null;
 
-  const includeRelatedBases = options?.includeRelatedBases ?? true;
   if (!includeRelatedBases) {
     return {
       ...state,
@@ -2347,19 +2558,25 @@ export function exportStateAsJsonWithSummary(
   options?: BackupScopeOptions
 ): BackupJsonExportSummary {
   const { jsonText, byteLength, evaluation } = serializeBackupJson(state, options);
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = formatLocalDateTag();
   const yearSlug = buildBackupFilenameSlug(options?.schoolYear);
   const filename = `sprawozdania-kopia${yearSlug}-${dateTag}.json`;
   const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
   const ok = triggerBlobDownload(blob, filename);
+  const isFullBackup = isFullBackupScope(options);
   if (ok) {
-    void recordBackupExportNow();
+    if (isFullBackup) {
+      void recordBackupExportNow();
+    } else {
+      void recordPartialBackupExportNow();
+    }
   }
   return {
     ok,
     filename,
     byteLength,
     evaluation,
+    isFullBackup,
   };
 }
 
@@ -2784,7 +3001,7 @@ export function exportPhrasesAsJson(
     customWnioski: wnioskiToExport,
     customTemplates: templatesToExport,
   };
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = formatLocalDateTag();
   const prefix =
     scope === 'wnioski'
       ? 'sprawozdania-wnioski'

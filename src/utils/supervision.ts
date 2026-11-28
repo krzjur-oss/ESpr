@@ -9,6 +9,7 @@ import {
 } from '../types/reports';
 import { createId } from './documentFactory';
 import { triggerJsonDownload } from './download';
+import { formatLocalDateTag } from './importLimits';
 
 export interface SupervisionPackageJsonPayload {
   app: 'E-Sprawozdania';
@@ -335,7 +336,7 @@ export function exportSupervisionPackageAsJson(
     options.schoolYearFilter !== 'all'
       ? sanitizeFilenamePart(options.schoolYearFilter)
       : 'wszystkie_lata';
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = formatLocalDateTag();
   const filename = `nadzor-${teacherPart}-${yearPart}-${dateTag}.json`;
 
   if (!triggerJsonDownload(payload, filename)) {

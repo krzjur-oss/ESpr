@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  MAX_PDF_SHEETS_PER_RUN,
   exportElementsToPdf,
   findSafeSliceHeightPx,
   sanitizePdfFilename,
@@ -296,5 +297,68 @@ describe('Direct PDF export (jsPDF + html2canvas-pro)', () => {
     expect(passedOptions?.scale).toBeDefined();
     expect(passedOptions?.scale).toBeGreaterThanOrEqual(1);
     expect(passedOptions?.scale).toBeLessThan(2);
+  });
+
+  it('F-08: odrzuca partie przekraczające limit MAX_PDF_SHEETS_PER_RUN (40 arkuszy)', async () => {
+    const tooManySheets = Array.from(
+      { length: MAX_PDF_SHEETS_PER_RUN + 1 },
+      () => createFakeElement('article') as unknown as HTMLElement
+    );
+    const res = await exportElementsToPdf(tooManySheets, 'za-duzo-kart');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toContain(String(MAX_PDF_SHEETS_PER_RUN));
+    }
+    expect(html2CanvasSpy).not.toHaveBeenCalled();
+    expect(jsPdfConstructorSpy).not.toHaveBeenCalled();
+  });
+
+  it('F-08: koduje strony PDF jako JPEG 0.92 i zwalnia bufory płócien canvas po użyciu', async () => {
+    const sheet = createFakeElement('article') as unknown as HTMLElement;
+    const canvas = createFakeCanvas(1588, 2245);
+    const toDataUrlSpy = vi.fn(() => 'data:image/jpeg;base64,/9j/4AAQSkZJRg==');
+    (canvas as unknown as { toDataURL: typeof toDataUrlSpy }).toDataURL = toDataUrlSpy;
+    html2CanvasSpy.mockResolvedValueOnce(canvas);
+
+    const res = await exportElementsToPdf([sheet], 'karta-jpeg');
+    expect(res.ok).toBe(true);
+    expect(toDataUrlSpy).toHaveBeenCalledWith('image/jpeg', 0.92);
+    expect(addImageSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      'JPEG',
+      0,
+      0,
+      210,
+      expect.any(Number),
+      undefined,
+      'FAST'
+    );
+    expect(canvas.width).toBe(0);
+    expect(canvas.height).toBe(0);
+  });
+
+  it('F-08: przerywa generowanie PDF przez AbortSignal bez pobierania pliku', async () => {
+    const controller = new AbortController();
+    const sheet1 = createFakeElement('article') as unknown as HTMLElement;
+    const sheet2 = createFakeElement('article') as unknown as HTMLElement;
+    const canvas1 = createFakeCanvas(1588, 2245);
+
+    html2CanvasSpy.mockImplementationOnce(async () => {
+      controller.abort();
+      return canvas1;
+    });
+
+    const res = await exportElementsToPdf([sheet1, sheet2], 'przerwany-pdf', {
+      signal: controller.signal,
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.cancelled).toBe(true);
+    }
+    expect(lastDownloadedFilename).toBe('');
+    expect(canvas1.width).toBe(0);
+    expect(canvas1.height).toBe(0);
+    expect(bodyChildren).toHaveLength(0);
   });
 });

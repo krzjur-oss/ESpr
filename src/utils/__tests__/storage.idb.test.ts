@@ -2,6 +2,14 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppState } from '../../types/reports';
 import { createDefaultProfile, createDocumentByType, createInitialAppState } from '../documentFactory';
+import { formatLocalDateTag } from '../importLimits';
+import {
+  applyPwaUpdate,
+  dismissPwaUpdatePrompt,
+  notifyPwaNeedRefresh,
+  resetPwaUpdateStateForTests,
+  subscribePwaUpdate,
+} from '../pwaUpdate';
 import {
   BACKUP_REMINDER_INTERVAL_DAYS,
   BACKUP_REMINDER_LS_KEY,
@@ -16,10 +24,12 @@ import {
   createScopedBackupState,
   exportRawIndexedDbBackup,
   exportStateAsJsonWithSummary,
+  getBackupReminderMeta,
   getCurrentRevision,
   getCurrentStorageBackend,
   getSaveStatus,
   hasUserWorkWorthBackingUp,
+  isFullBackupScope,
   loadAppState,
   mergeImportedTemplates,
   mergeImportedWnioski,
@@ -1099,7 +1109,8 @@ describe('Groups B, C, D: IndexedDB, import/export, konflikty rewizji i migracja
       expect(blockedRes.ok).toBe(false);
       if (!blockedRes.ok) {
         expect(blockedRes.blocked).toBe(true);
-        expect(blockedRes.error).toBe('Zamknij pozostałe karty aplikacji i spróbuj ponownie.');
+        expect(blockedRes.error).toContain('zakolejkowała');
+        expect(blockedRes.error).toContain('zamknij pozostałe karty');
       }
       expect(memoryLs.getItem(TERMS_ACCEPTANCE_LS_KEY)).not.toBeNull();
       expect(memoryLs.getItem(BACKUP_REMINDER_LS_KEY)).not.toBeNull();
@@ -1107,6 +1118,222 @@ describe('Groups B, C, D: IndexedDB, import/export, konflikty rewizji i migracja
       const okRes = await wipeDatabaseForRecovery();
       expect(okRes.ok).toBe(true);
       expect(memoryLs.getItem(TERMS_ACCEPTANCE_LS_KEY)).not.toBeNull();
+    });
+
+    it('F-01: retryIndexedDbPersistence nie nadpisuje istniejącej bazy IndexedDB bez jawnego potwierdzenia po błędzie odczytu', async () => {
+      const realIdb = new IDBFactory();
+      Object.defineProperty(globalThis, 'indexedDB', {
+        value: realIdb,
+        configurable: true,
+        writable: true,
+      });
+
+      const boot = await loadAppState();
+      const importantState: AppState = {
+        ...boot.state,
+        profile: { ...boot.state.profile, fullName: 'Ważne Dane W Bazie' },
+      };
+      const saved = await saveAppStateImmediate(importantState, {
+        replaceAll: true,
+        forceOverwriteRevision: true,
+      });
+      expect(saved.ok).toBe(true);
+
+      // Symulujemy przejściowy błąd otwarcia IndexedDB przy starcie -> sesja wpada w tryb pamięciowy
+      resetStorageRuntimeForTests();
+      Object.defineProperty(globalThis, 'indexedDB', {
+        value: {
+          open: () => {
+            throw new Error('Transient IDB read error');
+          },
+        },
+        configurable: true,
+        writable: true,
+      });
+      const fallbackBoot = await loadAppState();
+      expect(fallbackBoot.backend).toBe('memory');
+
+      // Przywracamy działający uchwyt IndexedDB i wywołujemy retry z pustym stanem RAM
+      Object.defineProperty(globalThis, 'indexedDB', {
+        value: realIdb,
+        configurable: true,
+        writable: true,
+      });
+      const conflictRetry = await retryIndexedDbPersistence(fallbackBoot.state);
+      expect(conflictRetry.ok).toBe(false);
+      if (!conflictRetry.ok) {
+        expect(conflictRetry.reason).toBe('existing_db_data');
+      }
+
+      // Baza IndexedDB pozostała nienaruszona
+      const stillIntact = await readIndexedDbStateOnly();
+      expect(stillIntact.state?.profile.fullName).toBe('Ważne Dane W Bazie');
+
+      // Dopiero jawne forceOverwriteExistingDb nadpisuje bazę
+      const overwriteState: AppState = {
+        ...fallbackBoot.state,
+        profile: { ...fallbackBoot.state.profile, fullName: 'Świadomie Nadpisane' },
+      };
+      const forcedRetry = await retryIndexedDbPersistence(overwriteState, {
+        forceOverwriteExistingDb: true,
+      });
+      expect(forcedRetry.ok).toBe(true);
+      const afterForce = await readIndexedDbStateOnly();
+      expect(afterForce.state?.profile.fullName).toBe('Świadomie Nadpisane');
+    });
+
+    it('F-03: częściowy eksport JSON nie wycisza 14-dniowego przypomnienia o pełnej kopii zapasowej', () => {
+      const origDoc = globalThis.document;
+      const origUrl = globalThis.URL;
+      Object.defineProperty(globalThis, 'document', {
+        value: {
+          createElement: () => ({
+            href: '',
+            download: '',
+            rel: '',
+            style: {},
+            click: () => {},
+            remove: () => {},
+          }),
+          body: { appendChild: () => {} },
+        },
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, 'URL', {
+        value: {
+          createObjectURL: () => 'blob:partial-json',
+          revokeObjectURL: () => {},
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      try {
+        expect(isFullBackupScope(undefined)).toBe(true);
+        expect(isFullBackupScope({ schoolYear: 'all', includeRelatedBases: true })).toBe(true);
+        expect(isFullBackupScope({ schoolYear: '2026/2027' })).toBe(false);
+        expect(isFullBackupScope({ includeRelatedBases: false })).toBe(false);
+
+        const state = createInitialAppState();
+        state.profile.fullName = 'Maria Wiśniewska';
+
+        const partialSummary = exportStateAsJsonWithSummary(state, {
+          schoolYear: state.profile.schoolYear,
+          includeRelatedBases: false,
+        });
+        expect(partialSummary.ok).toBe(true);
+        expect(partialSummary.isFullBackup).toBe(false);
+
+        const meta = getBackupReminderMeta();
+        expect(meta.lastBackupExportAt).toBeNull();
+        expect(meta.lastPartialBackupExportAt).not.toBeNull();
+        expect(shouldShowBackupReminder(state, meta).show).toBe(true);
+      } finally {
+        Object.defineProperty(globalThis, 'document', {
+          value: origDoc,
+          configurable: true,
+          writable: true,
+        });
+        Object.defineProperty(globalThis, 'URL', {
+          value: origUrl,
+          configurable: true,
+          writable: true,
+        });
+      }
+    });
+
+    it('F-10: formatLocalDateTag używa lokalnej daty kalendarzowej', () => {
+      const localMidnightPlus15 = new Date(2026, 0, 2, 0, 15, 0);
+      expect(formatLocalDateTag(localMidnightPlus15)).toBe('2026-01-02');
+    });
+
+    it('F-11: openDatabase zamyka osierocone połączenie, jeśli onsuccess nadejdzie po wcześniejszym onblocked', async () => {
+      const closeSpy = vi.fn();
+      const fakeReq: {
+        result: { close: () => void };
+        error: null;
+        onsuccess: (() => void) | null;
+        onerror: (() => void) | null;
+        onblocked: (() => void) | null;
+        onupgradeneeded: (() => void) | null;
+      } = {
+        result: { close: closeSpy },
+        error: null,
+        onsuccess: null,
+        onerror: null,
+        onblocked: null,
+        onupgradeneeded: null,
+      };
+
+      Object.defineProperty(globalThis, 'indexedDB', {
+        value: {
+          open: () => {
+            setTimeout(() => {
+              fakeReq.onblocked?.();
+              fakeReq.onsuccess?.();
+            }, 0);
+            return fakeReq;
+          },
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      resetStorageRuntimeForTests();
+      const res = await loadAppState();
+      expect(res.backend).toBe('memory');
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('F-12: acceptTermsAndConditions raportuje brak trwałego zapisu, gdy IndexedDB i localStorage są niedostępne', async () => {
+      Object.defineProperty(globalThis, 'indexedDB', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, 'localStorage', {
+        value: {
+          getItem: () => null,
+          setItem: () => {
+            throw new Error('QuotaExceededError');
+          },
+          removeItem: () => {},
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      resetStorageRuntimeForTests();
+      await loadAppState();
+      const saveRes = await acceptTermsAndConditions(LEGAL_DOCUMENTS_VERSION);
+      expect(saveRes.accepted).toBe(true);
+      expect(saveRes.persistedToIndexedDb).toBe(false);
+      expect(saveRes.persistedToLocalStorage).toBe(false);
+      expect(saveRes.persistedAnywhere).toBe(false);
+    });
+
+    it('F-02: pwaUpdate zarządza powiadomieniem o aktualizacji, odroczeniem i wywołaniem aktualizacji SW', async () => {
+      resetPwaUpdateStateForTests();
+      const seen: boolean[] = [];
+      const unsubscribe = subscribePwaUpdate((available) => {
+        seen.push(available);
+      });
+
+      const applySpy = vi.fn(async () => {});
+      notifyPwaNeedRefresh(applySpy);
+      expect(seen).toEqual([false, true]);
+
+      dismissPwaUpdatePrompt();
+      expect(seen).toEqual([false, true, false]);
+
+      const applied = await applyPwaUpdate();
+      expect(applied).toBe(true);
+      expect(applySpy).toHaveBeenCalledWith(true);
+
+      unsubscribe();
+      resetPwaUpdateStateForTests();
+      expect(await applyPwaUpdate()).toBe(false);
     });
   });
 });

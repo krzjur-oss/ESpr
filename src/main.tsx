@@ -24,16 +24,13 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { flushPendingAppStateSave, waitForPendingAppStateSave } from './utils/storage';
+import { notifyPwaNeedRefresh } from './utils/pwaUpdate';
 import './index.css';
 
 const updateSW = registerSW({
   immediate: false,
   onNeedRefresh() {
-    flushPendingAppStateSave();
-    void waitForPendingAppStateSave().finally(() => {
-      void updateSW(true);
-    });
+    notifyPwaNeedRefresh(updateSW);
   },
 });
 

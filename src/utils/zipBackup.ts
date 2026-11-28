@@ -19,12 +19,15 @@ import {
   MAX_ZIP_TOTAL_BYTES,
   ZIP_RATIO_CHECK_MIN_BYTES,
   evaluateBackupExportSize,
+  formatLocalDateTag,
   validateImportFileMetadata,
 } from './importLimits';
 import {
   BackupScopeOptions,
   createScopedBackupState,
+  isFullBackupScope,
   recordBackupExportNow,
+  recordPartialBackupExportNow,
 } from './storage';
 
 const POLISH_CHAR_MAP: Record<string, string> = {
@@ -434,6 +437,7 @@ export interface BackupZipExportSummary {
   filename: string;
   byteLength: number;
   evaluation: BackupSizeEvaluation;
+  isFullBackup: boolean;
 }
 
 function buildZipBackupFilenameSlug(schoolYear?: string): string {
@@ -454,7 +458,7 @@ export function buildBackupZipWithStats(
   const scopedState = createScopedBackupState(state, options);
   const bytes = buildBackupZipBytes(scopedState);
   const evaluation = evaluateBackupExportSize(bytes.byteLength);
-  const dateTag = new Date().toISOString().slice(0, 10);
+  const dateTag = formatLocalDateTag();
   const yearSlug = buildZipBackupFilenameSlug(options?.schoolYear);
   const filename = `sprawozdania-archiwum${yearSlug}-${dateTag}.zip`;
   return {
@@ -532,19 +536,25 @@ export function exportStateAsZipWithSummary(
   state: AppState,
   options?: BackupScopeOptions
 ): BackupZipExportSummary {
+  const isFullBackup = isFullBackupScope(options);
   try {
     const { bytes, evaluation, filename } = buildBackupZipWithStats(state, options);
     const arrayBuffer = bytes.slice().buffer;
     const blob = new Blob([arrayBuffer], { type: 'application/zip' });
     const ok = triggerBlobDownload(blob, filename);
     if (ok) {
-      void recordBackupExportNow();
+      if (isFullBackup) {
+        void recordBackupExportNow();
+      } else {
+        void recordPartialBackupExportNow();
+      }
     }
     return {
       ok,
       filename,
       byteLength: bytes.byteLength,
       evaluation,
+      isFullBackup,
     };
   } catch {
     return {
@@ -552,6 +562,7 @@ export function exportStateAsZipWithSummary(
       filename: '',
       byteLength: 0,
       evaluation: evaluateBackupExportSize(0),
+      isFullBackup,
     };
   }
 }

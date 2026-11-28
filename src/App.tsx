@@ -82,6 +82,11 @@ import {
 import { exportElementsToPdf, PdfExportProgress } from './utils/pdfExport';
 import { triggerWindowPrint } from './utils/printDocument';
 import {
+  applyPwaUpdate,
+  dismissPwaUpdatePrompt,
+  subscribePwaUpdate,
+} from './utils/pwaUpdate';
+import {
   acceptTermsAndConditions,
   BackupReminderMeta,
   exportStateAsJson,
@@ -107,6 +112,7 @@ import {
   subscribeCrossTabChanges,
   subscribeSaveStatus,
   validateAndParseSupervisionPackageJson,
+  waitForPendingAppStateSave,
 } from './utils/storage';
 import {
   ClassCollectiveReport,
@@ -156,6 +162,12 @@ export default function App() {
   const [hasExternalTabUpdate, setHasExternalTabUpdate] = useState(false);
   const [isResolvingConflict, setIsResolvingConflict] = useState(false);
   const [isRetryingPersistence, setIsRetryingPersistence] = useState(false);
+  const [existingDbConflict, setExistingDbConflict] = useState<{
+    dbRevision: number;
+    existingDocsCount: number;
+  } | null>(null);
+  const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
+  const [isApplyingPwaUpdate, setIsApplyingPwaUpdate] = useState(false);
   const [backupImportError, setBackupImportError] = useState<string | null>(null);
   const [persistenceNotice, setPersistenceNotice] = useState<string | null>(null);
   const hasHydratedRef = useRef(false);
@@ -196,6 +208,7 @@ export default function App() {
     ClassCollectiveReport[] | null
   >(null);
   const printAreaRef = useRef<HTMLDivElement | null>(null);
+  const pdfAbortControllerRef = useRef<AbortController | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<PdfExportProgress | null>(null);
   const [pdfNotice, setPdfNotice] = useState<{
@@ -221,6 +234,7 @@ export default function App() {
     | { kind: 'reset_doc'; doc: ReportDocument }
     | { kind: 'delete_supervision_pkg'; pkg: TeacherSupervisionPackage }
     | { kind: 'import_backup'; nextState: AppState; warnings?: string[] }
+    | { kind: 'overwrite_existing_db'; dbRevision: number; existingDocsCount: number }
     | { kind: 'reset_all' }
     | null
   >(null);
@@ -276,10 +290,14 @@ export default function App() {
     const unsubCrossTab = subscribeCrossTabChanges(() => {
       setHasExternalTabUpdate(true);
     });
+    const unsubPwaUpdate = subscribePwaUpdate((available) => {
+      setPwaUpdateAvailable(available);
+    });
     return () => {
       unsubSave();
       unsubBackup();
       unsubCrossTab();
+      unsubPwaUpdate();
     };
   }, []);
 
@@ -770,8 +788,20 @@ export default function App() {
       }
     }
 
-    skipNextAutoSaveRef.current = true;
-    setState(nextState);
+    setState((prev) => {
+      const mergedWnioski = payload.includeWnioski
+        ? mergeImportedWnioski(prev.customWnioski, payload.incomingWnioski, payload.mode).entries
+        : prev.customWnioski;
+      const mergedTemplates = payload.includeTemplates
+        ? mergeImportedTemplates(prev.customTemplates, payload.incomingTemplates, payload.mode)
+            .entries
+        : prev.customTemplates;
+      return {
+        ...prev,
+        customWnioski: mergedWnioski,
+        customTemplates: mergedTemplates,
+      };
+    });
 
     return {
       ok: true,
@@ -785,8 +815,13 @@ export default function App() {
     if (isAcceptingTerms) return;
     setIsAcceptingTerms(true);
     try {
-      await acceptTermsAndConditions(LEGAL_DOCUMENTS_VERSION);
+      const res = await acceptTermsAndConditions(LEGAL_DOCUMENTS_VERSION);
       setRequiresTermsAcceptance(false);
+      if (!res.persistedAnywhere) {
+        setPersistenceNotice(
+          'Przeglądarka zablokowała trwały zapis potwierdzenia regulaminu w IndexedDB oraz localStorage — przy ponownym otwarciu aplikacji zgoda może być wymagana ponownie.'
+        );
+      }
     } finally {
       setIsAcceptingTerms(false);
     }
@@ -813,6 +848,7 @@ export default function App() {
         setStorageBackend('indexeddb');
         setHasExternalTabUpdate(false);
         setDbReadError(null);
+        setExistingDbConflict(null);
       } else {
         setPersistenceNotice(res.error);
       }
@@ -831,7 +867,15 @@ export default function App() {
       if (res.ok) {
         setDbReadError(null);
         setLegacyStatus('none');
+        setExistingDbConflict(null);
+      } else if (res.reason === 'existing_db_data') {
+        setExistingDbConflict({
+          dbRevision: res.dbRevision,
+          existingDocsCount: res.existingDocsCount,
+        });
+        setPersistenceNotice(res.error);
       } else {
+        setExistingDbConflict(null);
         setPersistenceNotice(
           res.error || 'Przeglądarka nadal blokuje trwały zapis w IndexedDB.'
         );
@@ -915,6 +959,30 @@ export default function App() {
       setSelectedPrintIds([]);
       setActiveTab('kreator');
       setHasExternalTabUpdate(false);
+      setExistingDbConflict(null);
+    } else if (confirmDialog.kind === 'overwrite_existing_db') {
+      setBackupImportError(null);
+      const dlOk = exportStateAsJson(stateRef.current);
+      if (!dlOk) {
+        setBackupImportError(
+          'Nie udało się pobrać kopii zapasowej stanu z pamięci RAM przed nadpisaniem bazy. Sprawdź uprawnienia pobierania w przeglądarce lub wybierz „Wczytaj dane z bazy”.'
+        );
+        return;
+      }
+      const res = await retryIndexedDbPersistence(stateRef.current, {
+        forceOverwriteExistingDb: true,
+      });
+      setStorageBackend(getCurrentStorageBackend());
+      if (!res.ok) {
+        setBackupImportError(
+          res.error || 'Nie udało się zapisać danych w bazie IndexedDB.'
+        );
+        return;
+      }
+      setExistingDbConflict(null);
+      setDbReadError(null);
+      setLegacyStatus('none');
+      setPersistenceNotice(null);
     } else if (confirmDialog.kind === 'reset_all') {
       setBackupImportError(null);
       const fresh = createInitialAppState();
@@ -934,6 +1002,7 @@ export default function App() {
       setHasExternalTabUpdate(false);
       setLegacyStatus('none');
       setDbReadError(null);
+      setExistingDbConflict(null);
       setRequiresTermsAcceptance(true);
       setBackupReminderMeta(getBackupReminderMeta());
     }
@@ -1229,12 +1298,18 @@ export default function App() {
     );
   };
 
+  const handleCancelPdf = () => {
+    pdfAbortControllerRef.current?.abort();
+  };
+
   const runPdfExportForRender = async (
     setupPrintState: () => void,
     filename: string,
     expectedDocCount = 1
   ) => {
     if (isGeneratingPdf) return;
+    const controller = new AbortController();
+    pdfAbortControllerRef.current = controller;
     setPdfNotice(null);
     setIsGeneratingPdf(true);
     setPdfProgress({
@@ -1263,6 +1338,7 @@ export default function App() {
         ? Array.from(container.querySelectorAll<HTMLElement>('.a4-sheet'))
         : [];
       const result = await exportElementsToPdf(sheets, filename, {
+        signal: controller.signal,
         onProgress: (nextProgress) => {
           setPdfProgress(nextProgress);
         },
@@ -1286,6 +1362,11 @@ export default function App() {
             message: `Pobrano plik PDF „${result.filename}” (${result.pageCount} ${result.pageCount === 1 ? 'strona A4' : 'stron A4'}).`,
           });
         }
+      } else if (result.cancelled) {
+        setPdfNotice({
+          type: 'warning',
+          message: result.error,
+        });
       } else {
         setPdfNotice({
           type: 'error',
@@ -1293,6 +1374,7 @@ export default function App() {
         });
       }
     } finally {
+      pdfAbortControllerRef.current = null;
       setPrintOverrideDocs(null);
       setPrintSupervisionReports(null);
       setIsGeneratingPdf(false);
@@ -1415,6 +1497,40 @@ export default function App() {
 
   const isOnboardingLocked = !isHydrating && requiresTermsAcceptance;
 
+  const pwaUpdateBlockReason = isGeneratingPdf
+    ? 'Trwa generowanie pliku PDF — poczekaj na zakończenie lub anuluj przed aktualizacją.'
+    : storageBackend === 'memory' || saveStatus === 'memory_only'
+      ? 'Aplikacja działa w trybie pamięci RAM. Najpierw pobierz kopię JSON lub przywróć zapis w IndexedDB.'
+      : saveStatus === 'conflict'
+        ? 'Najpierw rozwiąż konflikt wersji danych między kartami.'
+        : isOnboardingLocked
+          ? 'Najpierw zapoznaj się z dokumentami prawnymi i zatwierdź zgodę.'
+          : confirmDialog ||
+              sharePhrasesModalMode !== null ||
+              pendingSupervisionBatch !== null ||
+              diffQueue.length > 0 ||
+              rolloverOpen ||
+              exportSupervisionOpen
+            ? 'Zamknij lub zakończ otwarte okno importu, eksportu lub potwierdzenia przed przeładowaniem.'
+            : null;
+
+  const handleApplyPwaUpdate = async () => {
+    if (pwaUpdateBlockReason || isApplyingPwaUpdate) return;
+    setIsApplyingPwaUpdate(true);
+    try {
+      const saveRes = await waitForPendingAppStateSave();
+      if (!saveRes.ok) {
+        setPersistenceNotice(
+          saveRes.error || 'Nie udało się zapisać zmian w IndexedDB przed aktualizacją aplikacji.'
+        );
+        return;
+      }
+      await applyPwaUpdate();
+    } finally {
+      setIsApplyingPwaUpdate(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <div
@@ -1432,7 +1548,44 @@ export default function App() {
         pdfProgress={pdfProgress}
       />
 
-      {isGeneratingPdf && pdfProgress && <PdfProgressBar progress={pdfProgress} />}
+      {pwaUpdateAvailable && (
+        <div
+          role="status"
+          className="no-print border-b border-blue-200 bg-blue-50 px-4 md:px-6 py-2.5 text-xs text-blue-950"
+        >
+          <div className="mx-auto max-w-[1440px] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-medium">
+              <RefreshCw className="w-4 h-4 text-blue-900 shrink-0" />
+              <span>
+                Dostępna jest nowa wersja aplikacji E-Sprawozdania.
+                {pwaUpdateBlockReason ? ` ${pwaUpdateBlockReason}` : ' Zapisz zmiany i przeładuj, aby zaktualizować.'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={Boolean(pwaUpdateBlockReason) || isApplyingPwaUpdate}
+                onClick={() => void handleApplyPwaUpdate()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isApplyingPwaUpdate ? 'animate-spin' : ''}`} />
+                <span>{isApplyingPwaUpdate ? 'Zapisywanie i aktualizacja…' : 'Zaktualizuj teraz'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={dismissPwaUpdatePrompt}
+                className="rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-medium text-blue-950 hover:bg-blue-100 transition-colors cursor-pointer"
+              >
+                Później
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isGeneratingPdf && pdfProgress && (
+        <PdfProgressBar progress={pdfProgress} onCancel={handleCancelPdf} />
+      )}
 
       {pdfNotice && (
         <div
@@ -1535,17 +1688,45 @@ export default function App() {
                   <Download className="w-3.5 h-3.5" />
                   <span>Pobierz kopię JSON</span>
                 </button>
-                <button
-                  type="button"
-                  disabled={isRetryingPersistence}
-                  onClick={() => void handleRetryPersistence()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-900 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>
-                    {isRetryingPersistence ? 'Próba zapisu…' : 'Ponów zapis w IndexedDB'}
-                  </span>
-                </button>
+                {existingDbConflict ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isResolvingConflict}
+                      onClick={() => void handleReloadFromDb()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>{isResolvingConflict ? 'Wczytywanie…' : 'Wczytaj dane z bazy'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmDialog({
+                          kind: 'overwrite_existing_db',
+                          dbRevision: existingDbConflict.dbRevision,
+                          existingDocsCount: existingDbConflict.existingDocsCount,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Nadpisz bazę (z kopią JSON)</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isRetryingPersistence}
+                    onClick={() => void handleRetryPersistence()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-900 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>
+                      {isRetryingPersistence ? 'Próba zapisu…' : 'Ponów zapis w IndexedDB'}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
             {persistenceNotice && (
@@ -1579,19 +1760,78 @@ export default function App() {
                 <Download className="w-3.5 h-3.5" />
                 <span>Pobierz kopię JSON</span>
               </button>
+              {existingDbConflict ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isResolvingConflict}
+                    onClick={() => void handleReloadFromDb()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{isResolvingConflict ? 'Wczytywanie…' : 'Wczytaj dane z bazy'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirmDialog({
+                        kind: 'overwrite_existing_db',
+                        dbRevision: existingDbConflict.dbRevision,
+                        existingDocsCount: existingDbConflict.existingDocsCount,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Nadpisz bazę (z kopią JSON)</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isRetryingPersistence}
+                  onClick={() => void handleRetryPersistence()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{isRetryingPersistence ? 'Zapisywanie…' : 'Ponów zapis'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+          {persistenceNotice && (
+            <p className="mx-auto max-w-[1440px] mt-1.5 text-[11px] font-medium text-red-800">
+              {persistenceNotice}
+            </p>
+          )}
+        </div>
+      )}
+
+      {persistenceNotice &&
+        saveStatus !== 'conflict' &&
+        !(saveStatus === 'error' && storageBackend === 'indexeddb') &&
+        storageBackend === 'indexeddb' &&
+        saveStatus !== 'memory_only' && (
+          <div
+            role="alert"
+            className="no-print border-b border-amber-300 bg-amber-50 px-4 md:px-6 py-2.5 text-xs text-amber-950"
+          >
+            <div className="mx-auto max-w-[1440px] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 font-medium">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>{persistenceNotice}</span>
+              </div>
               <button
                 type="button"
-                disabled={isRetryingPersistence}
-                onClick={() => void handleRetryPersistence()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => setPersistenceNotice(null)}
+                aria-label="Zamknij komunikat zapisu"
+                className="rounded p-1 text-slate-500 hover:bg-white/70 hover:text-slate-900 cursor-pointer shrink-0"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>{isRetryingPersistence ? 'Zapisywanie…' : 'Ponów zapis'}</span>
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {hasExternalTabUpdate && saveStatus !== 'conflict' && (
         <div
@@ -1719,6 +1959,7 @@ export default function App() {
               onGenerateBatchPdf={handleDownloadPdfAllSupervisionClasses}
               isGeneratingPdf={isGeneratingPdf}
               pdfProgress={pdfProgress}
+              onCancelPdf={handleCancelPdf}
             />
           </Suspense>
         )}
@@ -1727,6 +1968,7 @@ export default function App() {
           <BackupJsonView
             state={state}
             lastBackupExportAt={backupReminderMeta.lastBackupExportAt}
+            lastPartialBackupExportAt={backupReminderMeta.lastPartialBackupExportAt}
             onImportState={(nextState, warnings) => {
               setBackupDownloadFirst(true);
               setConfirmDialog({ kind: 'import_backup', nextState, warnings });
@@ -1779,6 +2021,7 @@ export default function App() {
               onPrintBatch={handlePrintBatch}
               isGeneratingPdf={isGeneratingPdf}
               pdfProgress={pdfProgress}
+              onCancelPdf={handleCancelPdf}
               onSelectDocument={(id) =>
                 setState((prev) => ({ ...prev, activeDocumentId: id }))
               }
@@ -2268,7 +2511,9 @@ export default function App() {
                 ? 'Usunąć paczkę nauczyciela z nadzoru?'
                 : confirmDialog?.kind === 'import_backup'
                   ? 'Zastąpić bieżące dane kopią z pliku?'
-                  : 'Wyczyścić wszystkie dane aplikacji?'
+                  : confirmDialog?.kind === 'overwrite_existing_db'
+                    ? 'Nadpisać istniejącą bazę IndexedDB?'
+                    : 'Wyczyścić wszystkie dane aplikacji?'
         }
         description={
           confirmDialog?.kind === 'delete_doc'
@@ -2279,7 +2524,9 @@ export default function App() {
                 ? `Zaimportowana paczka nauczyciela „${resolvePackageTeacherName(confirmDialog.pkg)}” zostanie usunięta z panelu Nadzoru dyrektora, a sprawozdania zbiorcze klas zostaną automatycznie przeliczone.`
                 : confirmDialog?.kind === 'import_backup'
                   ? 'Import pliku JSON trwale zastąpi wszystkie bieżące dokumenty, ustawienia profilu oraz własne wnioski i szablony zapisane w tej przeglądarce.'
-                  : 'Wszystkie dokumenty oraz ustawienia profilu zapisane w przeglądarce zostaną trwale usunięte. Zalecamy wcześniej pobrać kopię JSON.'
+                  : confirmDialog?.kind === 'overwrite_existing_db'
+                    ? `W bazie IndexedDB wykryto już istniejące dane (${confirmDialog.existingDocsCount} dok., rewizja ${confirmDialog.dbRevision}). Potwierdzenie najpierw automatycznie pobierze kopię JSON bieżącego stanu z pamięci RAM, a następnie nadpisze lokalną bazę IndexedDB.`
+                    : 'Wszystkie dokumenty oraz ustawienia profilu zapisane w przeglądarce zostaną trwale usunięte. Zalecamy wcześniej pobrać kopię JSON.'
         }
         confirmLabel={
           confirmDialog?.kind === 'delete_doc'
@@ -2290,7 +2537,9 @@ export default function App() {
                 ? 'Usuń paczkę'
                 : confirmDialog?.kind === 'import_backup'
                   ? 'Zastąp dane kopią'
-                  : 'Wyczyść wszystko'
+                  : confirmDialog?.kind === 'overwrite_existing_db'
+                    ? 'Pobierz kopię RAM i nadpisz bazę'
+                    : 'Wyczyść wszystko'
         }
         onConfirm={() => void handleConfirmAction()}
         onCancel={() => {

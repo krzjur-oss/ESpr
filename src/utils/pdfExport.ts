@@ -17,8 +17,11 @@ export interface PdfExportProgress {
 
 export interface ExportElementsToPdfOptions {
   onProgress?: (progress: PdfExportProgress) => void;
+  signal?: AbortSignal;
 }
 
+export const MAX_PDF_SHEETS_PER_RUN = 40;
+const PDF_JPEG_QUALITY = 0.92;
 const MAX_CANVAS_DIMENSION_PX = 16_384;
 const MAX_CANVAS_AREA_PX = 16_000_000;
 
@@ -37,6 +40,7 @@ export type PdfExportResult =
   | {
       ok: false;
       error: string;
+      cancelled?: boolean;
       skipped?: SkippedPdfSheet[];
     };
 
@@ -207,6 +211,21 @@ export async function exportElementsToPdf(
     };
   }
 
+  if (sheetElements.length > MAX_PDF_SHEETS_PER_RUN) {
+    return {
+      ok: false,
+      error: `Jednorazowy eksport PDF obsługuje maksymalnie ${MAX_PDF_SHEETS_PER_RUN} arkuszy (wybrano ${sheetElements.length}). Zawęź zakres filtrem roku lub zaznacz mniejszą partię kart, albo skorzystaj z przycisku „Drukuj”.`,
+    };
+  }
+
+  if (options?.signal?.aborted) {
+    return {
+      ok: false,
+      cancelled: true,
+      error: 'Generowanie pliku PDF zostało przerwane przez użytkownika.',
+    };
+  }
+
   const totalDocuments = sheetElements.length;
   const emitProgress = (
     phase: PdfExportPhase,
@@ -250,6 +269,36 @@ export async function exportElementsToPdf(
     let pageCount = 0;
     const skipped: SkippedPdfSheet[] = [];
 
+    const releaseCanvas = (canvas: HTMLCanvasElement | null | undefined) => {
+      if (!canvas) return;
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Ignore cleanup errors on mocked canvases
+      }
+    };
+
+    const encodeCanvasForPdf = (
+      canvas: HTMLCanvasElement
+    ): { dataUrl: string; format: 'JPEG' | 'PNG' } => {
+      const dataUrl = canvas.toDataURL('image/jpeg', PDF_JPEG_QUALITY);
+      if (dataUrl.startsWith('data:image/jpeg')) {
+        return { dataUrl, format: 'JPEG' };
+      }
+      return { dataUrl, format: 'PNG' };
+    };
+
+    const abortedResult = (): PdfExportResult => ({
+      ok: false,
+      cancelled: true,
+      error: 'Generowanie pliku PDF zostało przerwane przez użytkownika.',
+    });
+
+    if (options?.signal?.aborted) {
+      return abortedResult();
+    }
+
     const extractSheetTitle = (clone: HTMLElement, sheetIndex: number): string => {
       if (typeof clone.querySelector === 'function') {
         const heading = clone.querySelector('h1, h2');
@@ -273,6 +322,9 @@ export async function exportElementsToPdf(
     };
 
     for (let sheetIndex = 0; sheetIndex < clones.length; sheetIndex += 1) {
+      if (options?.signal?.aborted) {
+        return abortedResult();
+      }
       const clone = clones[sheetIndex];
       if (!clone) continue;
 
@@ -281,111 +333,137 @@ export async function exportElementsToPdf(
       emitProgress('rendering', docNumber, pageCount, startPercent);
       await yieldForUiPaint();
 
+      if (options?.signal?.aborted) {
+        return abortedResult();
+      }
+
       const renderWidth = clone.scrollWidth || clone.offsetWidth || 794;
       const renderHeight = clone.scrollHeight || clone.offsetHeight || 1123;
       const scale = computeSafeCanvasScale(renderWidth, renderHeight);
 
-      const canvas = await html2canvas(clone, {
-        scale,
-        backgroundColor: '#ffffff',
-        useCORS: true,
-        logging: false,
-        windowWidth: renderWidth,
-      });
-
-      const capturedPercent = 10 + ((sheetIndex + 0.75) / totalDocuments) * 82;
-      emitProgress('rendering', docNumber, pageCount, capturedPercent);
-
-      if (canvas.width === 0 || canvas.height === 0) {
-        skipped.push({
-          index: docNumber,
-          title: extractSheetTitle(clone, sheetIndex),
+      let canvas: HTMLCanvasElement | null = null;
+      try {
+        canvas = await html2canvas(clone, {
+          scale,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false,
+          windowWidth: renderWidth,
         });
-        const doneSkippedPercent = 10 + ((sheetIndex + 1) / totalDocuments) * 82;
-        emitProgress('rendering', docNumber, pageCount, doneSkippedPercent);
-        continue;
-      }
 
-      const fullPageHeightPx = Math.floor((canvas.width * A4_HEIGHT_MM) / A4_WIDTH_MM);
-
-      if (canvas.height <= fullPageHeightPx + SINGLE_PAGE_ROUNDING_TOLERANCE_PX) {
-        if (pageCount > 0) {
-          pdf.addPage('a4', 'portrait');
+        if (options?.signal?.aborted) {
+          return abortedResult();
         }
-        const imgData = canvas.toDataURL('image/png');
-        const imgHeightMm = Math.min(
-          A4_HEIGHT_MM,
-          (canvas.height * A4_WIDTH_MM) / canvas.width
+
+        const capturedPercent = 10 + ((sheetIndex + 0.75) / totalDocuments) * 82;
+        emitProgress('rendering', docNumber, pageCount, capturedPercent);
+
+        if (canvas.width === 0 || canvas.height === 0) {
+          skipped.push({
+            index: docNumber,
+            title: extractSheetTitle(clone, sheetIndex),
+          });
+          const doneSkippedPercent = 10 + ((sheetIndex + 1) / totalDocuments) * 82;
+          emitProgress('rendering', docNumber, pageCount, doneSkippedPercent);
+          continue;
+        }
+
+        const fullPageHeightPx = Math.floor((canvas.width * A4_HEIGHT_MM) / A4_WIDTH_MM);
+
+        if (canvas.height <= fullPageHeightPx + SINGLE_PAGE_ROUNDING_TOLERANCE_PX) {
+          if (pageCount > 0) {
+            pdf.addPage('a4', 'portrait');
+          }
+          const { dataUrl, format } = encodeCanvasForPdf(canvas);
+          const imgHeightMm = Math.min(
+            A4_HEIGHT_MM,
+            (canvas.height * A4_WIDTH_MM) / canvas.width
+          );
+          pdf.addImage(dataUrl, format, 0, 0, A4_WIDTH_MM, imgHeightMm, undefined, 'FAST');
+          pageCount += 1;
+          const doneSheetPercent = 10 + ((sheetIndex + 1) / totalDocuments) * 82;
+          emitProgress('rendering', docNumber, pageCount, doneSheetPercent);
+          continue;
+        }
+
+        const continuationHeightMm = A4_HEIGHT_MM - CONTINUATION_VERTICAL_MARGIN_MM * 2;
+        const continuationMaxPx = Math.floor(
+          (canvas.width * continuationHeightMm) / A4_WIDTH_MM
         );
-        pdf.addImage(imgData, 'PNG', 0, 0, A4_WIDTH_MM, imgHeightMm, undefined, 'FAST');
-        pageCount += 1;
+
+        let offsetY = 0;
+        let isFirstSliceOfSheet = true;
+
+        while (offsetY < canvas.height) {
+          if (options?.signal?.aborted) {
+            return abortedResult();
+          }
+
+          const remaining = canvas.height - offsetY;
+          const maxSlicePx = isFirstSliceOfSheet ? fullPageHeightPx : continuationMaxPx;
+          const sliceHeightPx =
+            remaining <= maxSlicePx + (isFirstSliceOfSheet ? SINGLE_PAGE_ROUNDING_TOLERANCE_PX : 0)
+              ? remaining
+              : findSafeSliceHeightPx(canvas, offsetY, maxSlicePx);
+
+          if (sliceHeightPx <= 0) {
+            break;
+          }
+
+          const sliceCanvas = document.createElement('canvas');
+          try {
+            sliceCanvas.width = canvas.width;
+            sliceCanvas.height = sliceHeightPx;
+            const sliceCtx = sliceCanvas.getContext('2d');
+            if (!sliceCtx) {
+              throw new Error('Brak kontekstu Canvas 2D do podziału strony PDF.');
+            }
+
+            sliceCtx.fillStyle = '#ffffff';
+            sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+            sliceCtx.drawImage(
+              canvas,
+              0,
+              offsetY,
+              canvas.width,
+              sliceHeightPx,
+              0,
+              0,
+              canvas.width,
+              sliceHeightPx
+            );
+
+            if (pageCount > 0) {
+              pdf.addPage('a4', 'portrait');
+            }
+
+            const { dataUrl: sliceImg, format: sliceFormat } = encodeCanvasForPdf(sliceCanvas);
+            const sliceHeightMm = (sliceHeightPx * A4_WIDTH_MM) / canvas.width;
+            const yMm = isFirstSliceOfSheet ? 0 : CONTINUATION_VERTICAL_MARGIN_MM;
+            const maxAllowedMm = isFirstSliceOfSheet
+              ? A4_HEIGHT_MM
+              : A4_HEIGHT_MM - CONTINUATION_VERTICAL_MARGIN_MM;
+            const fittedHeightMm = Math.min(maxAllowedMm, sliceHeightMm);
+
+            pdf.addImage(sliceImg, sliceFormat, 0, yMm, A4_WIDTH_MM, fittedHeightMm, undefined, 'FAST');
+            pageCount += 1;
+            offsetY += sliceHeightPx;
+            isFirstSliceOfSheet = false;
+          } finally {
+            releaseCanvas(sliceCanvas);
+          }
+        }
+
         const doneSheetPercent = 10 + ((sheetIndex + 1) / totalDocuments) * 82;
         emitProgress('rendering', docNumber, pageCount, doneSheetPercent);
-        continue;
+      } finally {
+        releaseCanvas(canvas);
+        canvas = null;
       }
+    }
 
-      const continuationHeightMm = A4_HEIGHT_MM - CONTINUATION_VERTICAL_MARGIN_MM * 2;
-      const continuationMaxPx = Math.floor(
-        (canvas.width * continuationHeightMm) / A4_WIDTH_MM
-      );
-
-      let offsetY = 0;
-      let isFirstSliceOfSheet = true;
-
-      while (offsetY < canvas.height) {
-        const remaining = canvas.height - offsetY;
-        const maxSlicePx = isFirstSliceOfSheet ? fullPageHeightPx : continuationMaxPx;
-        const sliceHeightPx =
-          remaining <= maxSlicePx + (isFirstSliceOfSheet ? SINGLE_PAGE_ROUNDING_TOLERANCE_PX : 0)
-            ? remaining
-            : findSafeSliceHeightPx(canvas, offsetY, maxSlicePx);
-
-        if (sliceHeightPx <= 0) {
-          break;
-        }
-
-        const sliceCanvas = document.createElement('canvas');
-        sliceCanvas.width = canvas.width;
-        sliceCanvas.height = sliceHeightPx;
-        const sliceCtx = sliceCanvas.getContext('2d');
-        if (!sliceCtx) {
-          throw new Error('Brak kontekstu Canvas 2D do podziału strony PDF.');
-        }
-
-        sliceCtx.fillStyle = '#ffffff';
-        sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
-        sliceCtx.drawImage(
-          canvas,
-          0,
-          offsetY,
-          canvas.width,
-          sliceHeightPx,
-          0,
-          0,
-          canvas.width,
-          sliceHeightPx
-        );
-
-        if (pageCount > 0) {
-          pdf.addPage('a4', 'portrait');
-        }
-
-        const sliceImg = sliceCanvas.toDataURL('image/png');
-        const sliceHeightMm = (sliceHeightPx * A4_WIDTH_MM) / canvas.width;
-        const yMm = isFirstSliceOfSheet ? 0 : CONTINUATION_VERTICAL_MARGIN_MM;
-        const maxAllowedMm = isFirstSliceOfSheet
-          ? A4_HEIGHT_MM
-          : A4_HEIGHT_MM - CONTINUATION_VERTICAL_MARGIN_MM;
-        const fittedHeightMm = Math.min(maxAllowedMm, sliceHeightMm);
-
-        pdf.addImage(sliceImg, 'PNG', 0, yMm, A4_WIDTH_MM, fittedHeightMm, undefined, 'FAST');
-        pageCount += 1;
-        offsetY += sliceHeightPx;
-        isFirstSliceOfSheet = false;
-      }
-
-      const doneSheetPercent = 10 + ((sheetIndex + 1) / totalDocuments) * 82;
-      emitProgress('rendering', docNumber, pageCount, doneSheetPercent);
+    if (options?.signal?.aborted) {
+      return abortedResult();
     }
 
     if (pageCount === 0) {
@@ -401,6 +479,10 @@ export async function exportElementsToPdf(
 
     emitProgress('finalizing', totalDocuments, pageCount, 96);
     await yieldForUiPaint();
+
+    if (options?.signal?.aborted) {
+      return abortedResult();
+    }
 
     const blob = pdf.output('blob');
     const downloaded = triggerBlobDownload(blob, safeFilename);
@@ -426,9 +508,10 @@ export async function exportElementsToPdf(
         : 'Nieoczekiwany błąd podczas generowania pliku PDF.';
     return {
       ok: false,
-      error: `Nie udało się wygenerować pliku PDF (${message}). Możesz skorzystać z przycisku „Drukuj”.`,
+      error: `Nie udało się wyrenderować pliku PDF (${message}). Możesz skorzystać z przycisku „Drukuj”.`,
     };
   } finally {
+    host.textContent = '';
     if (host.parentNode) {
       host.parentNode.removeChild(host);
     } else if (typeof host.remove === 'function') {

@@ -1,7 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 const repoName = process.env.GITHUB_REPOSITORY?.split('/')[1];
@@ -12,12 +11,61 @@ const base =
     ? `/${repoName}/`
     : '/');
 
+function resolveSocialPreviewImageUrl(): string | null {
+  const explicitSiteUrl = process.env.VITE_SITE_URL?.trim();
+  if (explicitSiteUrl) {
+    try {
+      const parsed = new URL(explicitSiteUrl);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        const pathPrefix = parsed.pathname && parsed.pathname !== '/'
+          ? parsed.pathname.replace(/\/$/, '')
+          : base.replace(/\/$/, '');
+        return `${parsed.origin}${pathPrefix}/pwa-512x512.png`;
+      }
+    } catch {
+      return null;
+    }
+  }
+  const ghRepo = process.env.GITHUB_REPOSITORY?.trim();
+  if (process.env.GITHUB_ACTIONS === 'true' && ghRepo && ghRepo.includes('/')) {
+    const [owner, repo] = ghRepo.split('/');
+    if (owner && repo) {
+      const prefix = repo.endsWith('.github.io') ? '' : `/${repo}`;
+      return `https://${owner.toLowerCase()}.github.io${prefix}/pwa-512x512.png`;
+    }
+  }
+  return null;
+}
+
+function socialImageMetaPlugin(): Plugin {
+  return {
+    name: 'inject-absolute-social-image',
+    transformIndexHtml() {
+      const imageUrl = resolveSocialPreviewImageUrl();
+      if (!imageUrl) return [];
+      return [
+        {
+          tag: 'meta',
+          attrs: {property: 'og:image', content: imageUrl},
+          injectTo: 'head',
+        },
+        {
+          tag: 'meta',
+          attrs: {name: 'twitter:image', content: imageUrl},
+          injectTo: 'head',
+        },
+      ];
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
     base,
     plugins: [
       react(),
       tailwindcss(),
+      socialImageMetaPlugin(),
       VitePWA({
         registerType: 'prompt',
         includeAssets: [
@@ -70,16 +118,8 @@ export default defineConfig(() => {
         },
       }),
     ],
-    resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
-    },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

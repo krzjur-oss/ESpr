@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -13,14 +13,18 @@ import {
 } from 'lucide-react';
 import { AppState } from '../types/reports';
 import {
+  BackupSizeEvaluation,
   MAX_IMPORT_FILE_MIB,
   OVERSIZED_BACKUP_RECOVERY_HINT,
+  evaluateBackupExportSize,
   formatFileSizeMiB,
 } from '../utils/importLimits';
 import {
   BackupScopeOptions,
+  createScopedBackupState,
   exportStateAsJsonWithSummary,
   getAvailableBackupSchoolYears,
+  isFullBackupScope,
   serializeBackupJson,
   validateAndParseImportedJson,
 } from '../utils/storage';
@@ -33,6 +37,7 @@ import {
 interface BackupJsonViewProps {
   state: AppState;
   lastBackupExportAt?: string | null;
+  lastPartialBackupExportAt?: string | null;
   onImportState: (nextState: AppState, warnings?: string[]) => void;
   onRequestFullReset: () => void;
   onOpenShareModal: (mode: 'export' | 'import') => void;
@@ -43,6 +48,7 @@ interface BackupJsonViewProps {
 export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
   state,
   lastBackupExportAt = null,
+  lastPartialBackupExportAt = null,
   onImportState,
   onRequestFullReset,
   onOpenShareModal,
@@ -72,23 +78,58 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
     [effectiveYearScope, includeRelatedBases]
   );
 
-  const exportEstimate = useMemo(() => {
-    const jsonStats = serializeBackupJson(state, exportScopeOptions);
-    const zipStats = buildBackupZipWithStats(state, exportScopeOptions);
-    return {
-      scopedDocsCount: jsonStats.scopedState.documents.length,
-      jsonBytes: jsonStats.byteLength,
-      jsonEval: jsonStats.evaluation,
-      zipBytes: zipStats.bytes.byteLength,
-      zipEval: zipStats.evaluation,
+  const scopedDocsCount = useMemo(
+    () => createScopedBackupState(state, exportScopeOptions).documents.length,
+    [state, exportScopeOptions]
+  );
+
+  const isCurrentScopeFullBackup = isFullBackupScope(exportScopeOptions);
+
+  const [sizeEstimate, setSizeEstimate] = useState<{
+    jsonBytes: number;
+    jsonEval: BackupSizeEvaluation;
+    zipBytes: number;
+    zipEval: BackupSizeEvaluation;
+    isCalculating: boolean;
+  }>(() => ({
+    jsonBytes: 0,
+    jsonEval: evaluateBackupExportSize(0),
+    zipBytes: 0,
+    zipEval: evaluateBackupExportSize(0),
+    isCalculating: true,
+  }));
+
+  useEffect(() => {
+    let active = true;
+    setSizeEstimate((prev) => (prev.isCalculating ? prev : { ...prev, isCalculating: true }));
+
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      const jsonStats = serializeBackupJson(state, exportScopeOptions);
+      const zipStats = buildBackupZipWithStats(state, exportScopeOptions);
+      if (!active) return;
+      setSizeEstimate({
+        jsonBytes: jsonStats.byteLength,
+        jsonEval: jsonStats.evaluation,
+        zipBytes: zipStats.bytes.byteLength,
+        zipEval: zipStats.evaluation,
+        isCalculating: false,
+      });
+    }, 180);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
     };
   }, [state, exportScopeOptions]);
 
   const isAnyOverLimit =
-    exportEstimate.jsonEval.overLimit || exportEstimate.zipEval.overLimit;
+    !sizeEstimate.isCalculating &&
+    (sizeEstimate.jsonEval.overLimit || sizeEstimate.zipEval.overLimit);
   const isAnyNearLimit =
+    !sizeEstimate.isCalculating &&
     !isAnyOverLimit &&
-    (exportEstimate.jsonEval.nearLimit || exportEstimate.zipEval.nearLimit);
+    (sizeEstimate.jsonEval.nearLimit || sizeEstimate.zipEval.nearLimit);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -169,10 +210,10 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
               Eksport sesji (ZIP lub JSON)
             </h2>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Pobierz spakowane archiwum <strong className="font-mono-tabular">.zip</strong> (pełna kopia plus osobne pliki dla profilu, dokumentów ({exportEstimate.scopedDocsCount}) i wybranych baz danych) albo pojedynczy plik <strong className="font-mono-tabular">.json</strong>.
+              Pobierz spakowane archiwum <strong className="font-mono-tabular">.zip</strong> (pełna kopia plus osobne pliki dla profilu, dokumentów ({scopedDocsCount}) i wybranych baz danych) albo pojedynczy plik <strong className="font-mono-tabular">.json</strong>.
             </p>
 
-            {/* Scope selector (F-02) */}
+            {/* Scope selector (F-02 / F-03) */}
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
               <div>
                 <label
@@ -215,6 +256,11 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
                   </span>
                 </label>
               )}
+              {!isCurrentScopeFullBackup && (
+                <p className="text-[11px] text-amber-900 leading-relaxed">
+                  To jest eksport częściowy (obejmuje tylko wybrany zakres). Nie zastępuje pełnej kopii zapasowej i nie resetuje 14-dniowego przypomnienia.
+                </p>
+              )}
             </div>
 
             <div className="mt-3 rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 space-y-1">
@@ -225,7 +271,7 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
               <p>
                 Dokumenty w bieżącym zakresie:{' '}
                 <strong className="font-mono-tabular text-slate-900">
-                  {exportEstimate.scopedDocsCount}
+                  {scopedDocsCount}
                 </strong>
                 {effectiveYearScope !== 'all' && (
                   <span className="text-slate-500"> (z {state.documents.length} w sesji)</span>
@@ -234,8 +280,9 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
               <p>
                 Szacowany rozmiar:{' '}
                 <strong className="font-mono-tabular text-slate-900">
-                  ZIP {formatFileSizeMiB(exportEstimate.zipBytes)} · JSON{' '}
-                  {formatFileSizeMiB(exportEstimate.jsonBytes)}
+                  {sizeEstimate.isCalculating
+                    ? 'Obliczanie…'
+                    : `ZIP ${formatFileSizeMiB(sizeEstimate.zipBytes)} · JSON ${formatFileSizeMiB(sizeEstimate.jsonBytes)}`}
                 </strong>{' '}
                 <span className="text-slate-500">(limit importu: {MAX_IMPORT_FILE_MIB} MiB)</span>
               </p>
@@ -248,7 +295,7 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
                 </strong>
               </p>
               <p>
-                Ostatnia kopia zapasowa:{' '}
+                Ostatnia pełna kopia zapasowa:{' '}
                 <strong className="font-mono-tabular text-slate-900">
                   {lastBackupExportAt
                     ? new Date(lastBackupExportAt).toLocaleString('pl-PL', {
@@ -258,6 +305,17 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
                     : 'Jeszcze nie pobrano'}
                 </strong>
               </p>
+              {lastPartialBackupExportAt && (
+                <p>
+                  Ostatni eksport częściowy:{' '}
+                  <strong className="font-mono-tabular text-slate-700">
+                    {new Date(lastPartialBackupExportAt).toLocaleString('pl-PL', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </strong>
+                </p>
+              )}
             </div>
 
             {isAnyOverLimit && (
@@ -297,14 +355,18 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
                   if (res.evaluation.overLimit) {
                     setFeedback({
                       type: 'warning',
-                      message: `Pobrano archiwum ZIP (${formatFileSizeMiB(res.byteLength)}), ale przekracza ono limit importu (${MAX_IMPORT_FILE_MIB} MiB) i nie zostanie wczytane przez aplikację w tej wersji. Aby uzyskać mniejszą kopię do przenoszenia, wybierz pojedynczy rok szkolny lub osobne eksporty.`,
+                      message: `Pobrano archiwum ZIP (${formatFileSizeMiB(res.byteLength)}), ale przekracza ono limit importu (${MAX_IMPORT_FILE_MIB} MiB) i nie zostanie wczytane przez aplikację w tej wersji. Aby uzyskać mniejszą kopię do przenoszenia, wybierz pojedynczy rok szkolny lub osobne eksporty.${
+                        !res.isFullBackup
+                          ? ' Eksport częściowy nie resetuje przypomnienia o pełnej kopii.'
+                          : ''
+                      }`,
                     });
                   } else {
                     setFeedback({
                       type: 'success',
                       message:
                         effectiveYearScope !== 'all'
-                          ? `Pobrano archiwum ZIP dla roku szkolnego ${effectiveYearScope} (${exportEstimate.scopedDocsCount} dok.).`
+                          ? `Pobrano archiwum ZIP dla roku szkolnego ${effectiveYearScope} (${scopedDocsCount} dok.). Eksport częściowy nie resetuje przypomnienia o pełnej kopii zapasowej.`
                           : 'Pobrano archiwum ZIP zawierające pełną kopię zapasową, profil, wszystkie dokumenty oraz bazy wniosków, szablonów i nadzoru.',
                     });
                   }
@@ -328,14 +390,18 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
                   if (res.evaluation.overLimit) {
                     setFeedback({
                       type: 'warning',
-                      message: `Pobrano plik JSON (${formatFileSizeMiB(res.byteLength)}), ale przekracza on limit importu (${MAX_IMPORT_FILE_MIB} MiB) i nie zostanie wczytany przez aplikację w tej wersji. Wybierz powyżej pojedynczy rok szkolny lub mniejszy zakres.`,
+                      message: `Pobrano plik JSON (${formatFileSizeMiB(res.byteLength)}), ale przekracza on limit importu (${MAX_IMPORT_FILE_MIB} MiB) i nie zostanie wczytane przez aplikację w tej wersji. Wybierz powyżej pojedynczy rok szkolny lub mniejszy zakres.${
+                        !res.isFullBackup
+                          ? ' Eksport częściowy nie resetuje przypomnienia o pełnej kopii.'
+                          : ''
+                      }`,
                     });
                   } else {
                     setFeedback({
                       type: 'success',
                       message:
                         effectiveYearScope !== 'all'
-                          ? `Pobrano kopię zapasową JSON dla roku szkolnego ${effectiveYearScope}.`
+                          ? `Pobrano kopię zapasową JSON dla roku szkolnego ${effectiveYearScope}. Eksport częściowy nie resetuje przypomnienia o pełnej kopii zapasowej.`
                           : 'Pobrano pojedynczy plik kopii zapasowej JSON.',
                     });
                   }

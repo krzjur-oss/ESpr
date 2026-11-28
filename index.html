@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Uwaga: <meta http-equiv="Content-Security-Policy"> nie egzekwuje dyrektywy frame-ancestors — ochrona przed clickjackingiem wymaga nagłówków HTTP po stronie serwera. -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
@@ -18,9 +19,7 @@
       content="Nowoczesna aplikacja Local-First PWA dla nauczycieli i specjalistów szkoły do tworzenia, podglądu i drukowania sprawozdań semestralnych i rocznych offline."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="./pwa-512x512.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="./pwa-512x512.png" />
     <meta name="theme-color" content="#1E3A8A" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

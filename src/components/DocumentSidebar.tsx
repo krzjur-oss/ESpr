@@ -51,6 +51,7 @@ interface DocumentSidebarProps {
   onPrintBatch: () => void;
   isGeneratingPdf?: boolean;
   pdfProgress?: PdfExportProgress | null;
+  onCancelPdf?: () => void;
   onSelectDocument: (id: string) => void;
   onAddDocument: (
     type: DocumentType,
@@ -91,6 +92,7 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
   onPrintBatch,
   isGeneratingPdf = false,
   pdfProgress = null,
+  onCancelPdf,
   onSelectDocument,
   onAddDocument,
   onDuplicateDocument,
@@ -545,7 +547,7 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
         </div>
 
         {isGeneratingPdf && pdfProgress && (
-          <PdfProgressBar progress={pdfProgress} compact />
+          <PdfProgressBar progress={pdfProgress} compact onCancel={onCancelPdf} />
         )}
 
         <div className="space-y-1.5">

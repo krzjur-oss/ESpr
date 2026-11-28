@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.2';
+export const APP_VERSION = '1.8.3';
 export const APP_RELEASE_DATE = 'listopad 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,21 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.3',
+    date: 'listopad 2026',
+    title: 'Ochrona danych przy odzyskiwaniu IndexedDB, baner aktualizacji PWA oraz optymalizacja PDF i kopii',
+    summary:
+      'Zabezpieczono odzyskiwanie zapisu przed nadpisaniem istniejących danych w IndexedDB, dodano kontrolowany przez użytkownika baner aktualizacji PWA, rozdzielono znacznik pełnej i częściowej kopii zapasowej oraz zoptymalizowano zużycie pamięci PDF i podgląd rozmiaru kopii.',
+    changes: [
+      'Zabezpieczono ponowną próbę zapisu do IndexedDB (retryIndexedDbPersistence) przed ślepym nadpisaniem istniejących w bazie dokumentów po przejściowym błędzie odczytu — przy wykryciu danych w bazie program przywraca stan z IndexedDB lub wymaga jawnego potwierdzenia z obowiązkowym pobraniem kopii JSON.',
+      'Wprowadzono interaktywny baner aktualizacji PWA z ochroną przed przeładowaniem podczas generowania PDF, w trybie RAM, przy konflikcie zapisu, przed akceptacją regulaminu oraz przy otwartych oknach dialogowych, wraz z oczekiwaniem na zakończenie zapisu przed aktualizacją.',
+      'Rozdzielono śledzenie pełnych i częściowych (zawężonych do roku lub bez baz dodatkowych) eksportów JSON/ZIP, dzięki czemu eksport częściowy nie wycisza przypomnienia o pełnej kopii zapasowej, oraz przeniesiono wyliczanie rozmiaru kopii w zakładce „Kopia JSON” do trybu opóźnionego (debounce).',
+      'Usunięto ryzyko utraty równoległych zmian przy imporcie własnych wniosków i szablonów, dodano automatyczne powiadamianie innych kart i obowiązkową próbę kopii przed resetem bazy w ErrorBoundary oraz zamykanie opóźnionych połączeń IndexedDB przy odrzuceniu otwarcia.',
+      'W eksporcie PDF wprowadzono natychmiastowe zwalnianie pamięci płócien canvas, kompresję JPEG 0.92 (z bezpiecznym fallbackiem PNG), przycisk „Anuluj” (AbortSignal) oraz limit 40 arkuszy na jedno uruchomienie, a we wszystkich nazwach plików eksportu zastosowano lokalną datę kalendarzową.',
+      'Uporządkowano strukturę repozytorium (przeniesiono raporty do katalogu docs/, usunięto zbędne pliki robocze oraz względne tagi og:image/twitter:image bez jawnego adresu publicznego) i rozszerzono zestaw testów automatycznych Vitest.',
+    ],
+  },
   {
     version: '1.8.2',
     date: 'listopad 2026',
