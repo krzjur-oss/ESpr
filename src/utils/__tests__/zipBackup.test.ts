@@ -6,6 +6,9 @@ import { createDocumentByType, createInitialAppState } from '../documentFactory'
 import {
   MAX_IMPORT_FILE_BYTES,
   MAX_ZIP_ENTRIES,
+  MAX_ZIP_ENTRY_BYTES,
+  MAX_ZIP_TOTAL_BYTES,
+  evaluateZipBackupExport,
   validateImportFileMetadata,
 } from '../importLimits';
 import {
@@ -523,5 +526,89 @@ describe('ZIP backup export & secure restore', () => {
         writable: true,
       });
     }
+  });
+
+  it('A-01 (eksport -> import): wysoce kompresowalny stan > 25 MiB po rozpakowaniu daje overLimit === true i zostaje odrzucony przy imporcie', async () => {
+    const base = createRichTestState();
+    const repeatingChunk = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(200_000); // ~11,4 MiB każdy dokument
+    const bigDocs = [0, 1, 2].map((idx) => {
+      const doc = createDocumentByType('karta_informacyjna', base.profile);
+      doc.title = `Duża karta ${idx + 1}`;
+      if (doc.type === 'karta_informacyjna') {
+        doc.studentAchievements = repeatingChunk;
+      }
+      return doc;
+    });
+
+    const largeState: AppState = {
+      ...base,
+      documents: bigDocs,
+      activeDocumentId: bigDocs[0]!.id,
+    };
+
+    const stats = buildBackupZipWithStats(largeState);
+    expect(stats.bytes.byteLength).toBeLessThan(1024 * 1024);
+    expect(stats.fullEntryBytes).toBeGreaterThan(MAX_ZIP_ENTRY_BYTES);
+    expect(stats.evaluation.overLimit).toBe(true);
+
+    const extracted = await extractBackupJsonFromZip(stats.bytes.slice().buffer);
+    expect(extracted.ok).toBe(false);
+  });
+
+  it('A-01: mały stan daje overLimit === false, nearLimit === false i odtwarza tożsamy jsonText', async () => {
+    const state = createRichTestState();
+    const stats = buildBackupZipWithStats(state);
+
+    expect(stats.evaluation.overLimit).toBe(false);
+    expect(stats.evaluation.nearLimit).toBe(false);
+    expect(stats.fullEntryBytes).toBeGreaterThan(0);
+    expect(stats.totalUncompressedBytes).toBeGreaterThanOrEqual(stats.fullEntryBytes);
+
+    const unzipped = unzipSync(stats.bytes);
+    const expectedJsonText = strFromU8(unzipped[FULL_BACKUP_ZIP_ENTRY]!);
+
+    const extracted = await extractBackupJsonFromZip(stats.bytes.slice().buffer);
+    expect(extracted.ok).toBe(true);
+    if (extracted.ok) {
+      expect(extracted.jsonText).toBe(expectedJsonText);
+    }
+  });
+
+  it('A-01: evaluateZipBackupExport poprawnie wylicza progi 25 MiB (wpis), 60 MiB (suma) i 80% nearLimit', () => {
+    const mib = 1024 * 1024;
+    expect(evaluateZipBackupExport(10 * mib, 20 * mib)).toMatchObject({
+      overLimit: false,
+      nearLimit: false,
+    });
+
+    // Próg 80% dla pojedynczego wpisu (20 MiB z 25 MiB)
+    expect(evaluateZipBackupExport(20 * mib, 25 * mib)).toMatchObject({
+      overLimit: false,
+      nearLimit: true,
+      limitBytes: MAX_ZIP_ENTRY_BYTES,
+    });
+
+    // Próg 80% dla sumy rozpakowanych wpisów (48 MiB z 60 MiB)
+    expect(evaluateZipBackupExport(15 * mib, 48 * mib)).toMatchObject({
+      overLimit: false,
+      nearLimit: true,
+      limitBytes: MAX_ZIP_TOTAL_BYTES,
+    });
+
+    // Tuż poniżej i powyżej limitu pojedynczego wpisu (25 MiB)
+    expect(evaluateZipBackupExport(MAX_ZIP_ENTRY_BYTES, MAX_ZIP_ENTRY_BYTES + 1000).overLimit).toBe(
+      false
+    );
+    expect(evaluateZipBackupExport(MAX_ZIP_ENTRY_BYTES + 1, MAX_ZIP_ENTRY_BYTES + 1).overLimit).toBe(
+      true
+    );
+
+    // Tuż poniżej i powyżej limitu sumy wpisów (60 MiB)
+    expect(evaluateZipBackupExport(10 * mib, MAX_ZIP_TOTAL_BYTES).overLimit).toBe(false);
+    expect(evaluateZipBackupExport(10 * mib, MAX_ZIP_TOTAL_BYTES + 1)).toMatchObject({
+      overLimit: true,
+      nearLimit: false,
+      limitBytes: MAX_ZIP_TOTAL_BYTES,
+    });
   });
 });

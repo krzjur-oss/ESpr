@@ -18,7 +18,7 @@ import {
   MAX_ZIP_ENTRY_BYTES,
   MAX_ZIP_TOTAL_BYTES,
   ZIP_RATIO_CHECK_MIN_BYTES,
-  evaluateBackupExportSize,
+  evaluateZipBackupExport,
   formatLocalDateTag,
   validateImportFileMetadata,
 } from './importLimits';
@@ -436,6 +436,7 @@ export interface BackupZipExportSummary {
   ok: boolean;
   filename: string;
   byteLength: number;
+  uncompressedBytes: number;
   evaluation: BackupSizeEvaluation;
   isFullBackup: boolean;
 }
@@ -454,10 +455,13 @@ export function buildBackupZipWithStats(
   scopedState: AppState;
   evaluation: BackupSizeEvaluation;
   filename: string;
+  fullEntryBytes: number;
+  totalUncompressedBytes: number;
 } {
   const scopedState = createScopedBackupState(state, options);
-  const bytes = buildBackupZipBytes(scopedState);
-  const evaluation = evaluateBackupExportSize(bytes.byteLength);
+  const { bytes, fullEntryBytes, totalUncompressedBytes } = buildBackupZipPackage(scopedState);
+  // Oceniamy rozmiary rozpakowane, ponieważ to je weryfikuje importer ZIP (25 MiB wpis / 60 MiB suma).
+  const evaluation = evaluateZipBackupExport(fullEntryBytes, totalUncompressedBytes);
   const dateTag = formatLocalDateTag();
   const yearSlug = buildZipBackupFilenameSlug(options?.schoolYear);
   const filename = `sprawozdania-archiwum${yearSlug}-${dateTag}.zip`;
@@ -466,10 +470,16 @@ export function buildBackupZipWithStats(
     scopedState,
     evaluation,
     filename,
+    fullEntryBytes,
+    totalUncompressedBytes,
   };
 }
 
-export function buildBackupZipBytes(state: AppState): Uint8Array {
+function buildBackupZipPackage(state: AppState): {
+  bytes: Uint8Array;
+  fullEntryBytes: number;
+  totalUncompressedBytes: number;
+} {
   const exportedAt = new Date().toISOString();
   const fullBackupPayload = {
     app: 'E-Sprawozdania' as const,
@@ -478,8 +488,9 @@ export function buildBackupZipBytes(state: AppState): Uint8Array {
     ...state,
   };
 
+  const fullBackupBytes = toJsonBytes(fullBackupPayload);
   const entries: Record<string, Uint8Array> = {
-    [FULL_BACKUP_ZIP_ENTRY]: toJsonBytes(fullBackupPayload),
+    [FULL_BACKUP_ZIP_ENTRY]: fullBackupBytes,
     'profil-nauczyciela.json': toJsonBytes(state.profile),
     'bazy-danych/wlasne-wnioski.json': toJsonBytes(state.customWnioski),
     'bazy-danych/szablony-wlasne.json': toJsonBytes(state.customTemplates),
@@ -529,7 +540,20 @@ export function buildBackupZipBytes(state: AppState): Uint8Array {
   ];
   entries['README-archiwum.txt'] = strToU8(readmeLines.join('\n'));
 
-  return zipSync(entries, { level: 6 });
+  let totalUncompressedBytes = 0;
+  for (const entryBytes of Object.values(entries)) {
+    totalUncompressedBytes += entryBytes.byteLength;
+  }
+
+  return {
+    bytes: zipSync(entries, { level: 6 }),
+    fullEntryBytes: fullBackupBytes.byteLength,
+    totalUncompressedBytes,
+  };
+}
+
+export function buildBackupZipBytes(state: AppState): Uint8Array {
+  return buildBackupZipPackage(state).bytes;
 }
 
 export function exportStateAsZipWithSummary(
@@ -538,7 +562,7 @@ export function exportStateAsZipWithSummary(
 ): BackupZipExportSummary {
   const isFullBackup = isFullBackupScope(options);
   try {
-    const { bytes, evaluation, filename } = buildBackupZipWithStats(state, options);
+    const { bytes, evaluation, filename, fullEntryBytes } = buildBackupZipWithStats(state, options);
     const arrayBuffer = bytes.slice().buffer;
     const blob = new Blob([arrayBuffer], { type: 'application/zip' });
     const ok = triggerBlobDownload(blob, filename);
@@ -553,6 +577,7 @@ export function exportStateAsZipWithSummary(
       ok,
       filename,
       byteLength: bytes.byteLength,
+      uncompressedBytes: fullEntryBytes,
       evaluation,
       isFullBackup,
     };
@@ -561,7 +586,8 @@ export function exportStateAsZipWithSummary(
       ok: false,
       filename: '',
       byteLength: 0,
-      evaluation: evaluateBackupExportSize(0),
+      uncompressedBytes: 0,
+      evaluation: evaluateZipBackupExport(0, 0),
       isFullBackup,
     };
   }

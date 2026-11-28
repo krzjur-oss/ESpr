@@ -1,6 +1,6 @@
 # Regulamin i Polityka Prywatności aplikacji „E-Sprawozdania — Kreator Sprawozdań Szkolnych”
 
-**Wersja dokumentów prawnych: 1.8.1 (dla aplikacji v1.8.2) · Data wejścia w życie: do uzupełnienia przez wydawcę**
+**Wersja dokumentów prawnych: 1.8.1 (dla aplikacji v1.8.4) · Data wejścia w życie: do uzupełnienia przez wydawcę**
 
 > **Status prawny generowanych dokumentów:**  
 > E-Sprawozdania jest narzędziem pomocniczym do przygotowywania roboczych kart, zestawień i sprawozdań. Nie zastępuje dzienników, arkuszy ocen ani innej dokumentacji, której prowadzenie, treść, forma, podpisy i przechowywanie wynikają z przepisów prawa lub procedur placówki. Przed wykorzystaniem dokumentu należy zweryfikować jego zgodność z wymaganiami dyrektora i szkoły.
@@ -101,7 +101,7 @@ Szczegółowe warunki licencyjne określa plik `LICENSE.md`.
 **Archiwum wersji dokumentów prawnych:**
 - **Wersja 1.0** — 24.11.2026 r. (pierwotne wydanie Regulaminu i WLDE)
 - **Wersja 1.8.0** — 26.11.2026 r. (dostosowanie do eksportu ZIP, PDF, blokady kart i zgody startowej)
-- **Wersja 1.8.1** — data wejścia w życie do uzupełnienia przez wydawcę (doprecyzowanie RODO, statusu pomocniczego, limitów importu oraz wyjątków ustawowych pr. aut.; obowiązuje także dla aplikacji `1.8.2`)
+- **Wersja 1.8.1** — data wejścia w życie do uzupełnienia przez wydawcę (doprecyzowanie RODO, statusu pomocniczego, limitów importu oraz wyjątków ustawowych pr. aut.; obowiązuje także dla aplikacji `1.8.4`)
 
 ---
 

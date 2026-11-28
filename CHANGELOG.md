@@ -4,6 +4,19 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.4] — listopad 2026
+
+**Poprawa oceny rozmiaru eksportu ZIP, podział kodu (lazy loading) i porządki dokumentacji**
+
+Naprawiono ocenę rozmiaru archiwów `.zip` względem limitów rozpakowanego importu (`25 MiB` / `60 MiB`), wprowadzono leniwe ładowanie panelu kopii zapasowej i okien dialogowych oraz zaktualizowano dokumentację, ścieżki ikon i testy UI.
+
+- Poprawiono ocenę rozmiaru eksportu archiwum `.zip` (`evaluateZipBackupExport` w `src/utils/importLimits.ts` oraz `buildBackupZipPackage` / `buildBackupZipWithStats` w `src/utils/zipBackup.ts`), aby przekroczenie limitu importu i próg ostrzeżenia `80%` były wyliczane na podstawie rozmiaru pełnej kopii po rozpakowaniu (`25 MiB`) oraz sumy rozpakowanych wpisów (`60 MiB`), zamiast rozmiaru pliku skompresowanego.
+- W `src/components/BackupJsonView.tsx` dodano obok rozmiaru pliku `.zip` informację o rozmiarze po rozpakowaniu oraz zaktualizowano komunikat ostrzegawczy po pobraniu, wskazujący na rozmiar po rozpakowaniu.
+- Zastosowano leniwe ładowanie (`React.lazy` + `Suspense`) dla `BackupJsonView`, `SharePhrasesModal`, `ExportSupervisionModal` i `SupervisionDiffModal`, zmniejszając rozmiar głównego chunka aplikacji (z `1 061,71 kB` do ok. `965,60 kB`) przy zachowaniu buforowania offline Workbox.
+- Zaktualizowano linki ikon w `index.html` na `%BASE_URL%`, dodano `cache: npm` w `.github/workflows/deploy.yml`, skorygowano odniesienia do plików prawnych w raporcie `1.8.3` i `REGULAMIN.md` oraz dodano testy jednostkowe dla oceny eksportu ZIP i testy komponentów UI w środowisku `jsdom` (`@testing-library/react`).
+
+---
+
 ## [1.8.3] — listopad 2026
 
 **Ochrona danych przy odzyskiwaniu IndexedDB, baner aktualizacji PWA oraz optymalizacja PDF i kopii**

@@ -1,12 +1,12 @@
 # E-Sprawozdania — Kreator Sprawozdań Szkolnych (Local-First PWA)
 
-**Aktualna wersja:** `1.8.3` (listopad 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
+**Aktualna wersja:** `1.8.4` (listopad 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
 
 Aplikacja webowa w modelu Local-First PWA (działająca offline w przeglądarce po wczytaniu zasobów przez Service Worker) dla nauczycieli, wychowawców, specjalistów i dyrektorów szkół do tworzenia, archiwizowania, podglądu A4, bezpośredniego eksportu PDF oraz drukowania sprawozdań semestralnych i rocznych.
 
 > **Status prawny dokumentów:** E‑Sprawozdania jest narzędziem pomocniczym do przygotowywania roboczych kart, zestawień i sprawozdań. Nie zastępuje dzienników, arkuszy ocen ani innej dokumentacji, której prowadzenie, treść, forma, podpisy i przechowywanie wynikają z przepisów prawa lub procedur placówki. Przed wykorzystaniem dokumentu należy zweryfikować jego zgodność z wymaganiami dyrektora i szkoły.
 
-## Najważniejsze funkcje (v1.8.3)
+## Najważniejsze funkcje (v1.8.4)
 
 - **6 typów roboczych dokumentów szkolnych:** Karta efektów nauczania, Zbiorcze sprawozdanie koordynatora, Karta informacyjna nauczyciela, Podsumowanie efektów pracy specjalisty (6 ról), Uzasadnienie nieklasyfikowania (NKL) oraz Uzasadnienie oceny niedostatecznej (NDST).
 - **Bezpośredni eksport PDF z paskiem postępu:** Generowanie i pobieranie pojedynczych kart, zaznaczonych kompletów oraz raportów zbiorczych klas jako pliki `.pdf` (`jsPDF` + `html2canvas-pro`) z adaptacyjnym skalowaniem wysokich kart, możliwością anulowania (limit 40 arkuszy na przebieg), zwalnianiem pamięci i zachowaniem systemowego drukowania tekstowego A4.
@@ -54,5 +54,6 @@ Program jest udostępniany **bezpłatnie dla nauczycieli, specjalistów szkolnyc
 - Noty licencyjne komponentów zewnętrznych: [`public/THIRD_PARTY_NOTICES.txt`](./public/THIRD_PARTY_NOTICES.txt)
 - Regulamin i Polityka Prywatności (RODO / IndexedDB): [`REGULAMIN.md`](./REGULAMIN.md)
 - Raport audytu i poprawek `1.8.3`: [`docs/RAPORT_AUDYTU_I_NAPRAW_1.8.3.md`](./docs/RAPORT_AUDYTU_I_NAPRAW_1.8.3.md)
+- Raport naprawczy `1.8.4`: [`docs/RAPORT_NAPRAWCZY_1.8.4.md`](./docs/RAPORT_NAPRAWCZY_1.8.4.md)
 
 **Autor:** mgr Krzysztof Jureczek (`kjureczek@proton.me` · `github.com/krzjur-oss`)

@@ -23,7 +23,7 @@ Wersja dokumentów prawnych (`LEGAL_DOCUMENTS_VERSION`): **1.8.1** (niezmieniona
   Przed `deleteDatabase` wywoływane jest powiadomienie `BroadcastChannel` (`release_db_for_recovery`), aby inne karty zamknęły swoje połączenia `IndexedDB`. Gdy przeglądarka nadal blokuje usunięcie (`onblocked`), użytkownik otrzymuje jednoznaczny komunikat o zakolejkowaniu operacji przez przeglądarkę. `ErrorBoundary` wymusza automatyczną próbę pobrania awaryjnej kopii JSON przed resetem bazy (a przy niepowodzeniu pobrania wymaga wyraźnego zaznaczenia pola potwierdzenia).
 - **F-06 — Spójność dokumentów prawnych:**  
   Zachowano `LEGAL_DOCUMENTS_VERSION = '1.8.1'` oraz datę obowiązywania regulaminu `TERMS_EFFECTIVE_DATE = 'do uzupełnienia przez wydawcę'`.  
-  **Uwaga dla wydawcy:** Przed publikacją komercyjną/instytucjonalną wydawca powinien uzupełnić realną datę wejścia w życie regulaminu oraz dane kontaktowe administratora w `src/data/legal.ts` i `REGULAMIN.md`.
+  **Uwaga dla wydawcy:** Przed publikacją komercyjną/instytucjonalną wydawca powinien uzupełnić realną datę wejścia w życie regulaminu oraz dane kontaktowe administratora w `src/components/legal/LegalDocumentsContent.tsx` (`TERMS_EFFECTIVE_DATE`, treść dokumentów), `src/utils/storage.ts` (`LEGAL_DOCUMENTS_VERSION`) oraz `REGULAMIN.md`.
 - **F-07 — Rozszerzenie testów automatycznych (`Vitest`):**  
   Dodano testy jednostkowe dla scenariuszy F-01, F-02 (`pwaUpdate.ts`), F-03 (JSON i ZIP), F-05/F-11, F-08 (limit 40 arkuszy, zwalnianie canvas, JPEG 0.92, `AbortSignal`), F-10 (`formatLocalDateTag`) oraz F-12 (`persistedAnywhere === false`).
 

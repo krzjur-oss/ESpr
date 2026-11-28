@@ -41,6 +41,40 @@ export function evaluateBackupExportSize(
   };
 }
 
+/**
+ * Ocenia rozmiar eksportu archiwum ZIP względem limitów sprawdzanych przez importer
+ * (`MAX_ZIP_ENTRY_BYTES` dla pełnej kopii oraz `MAX_ZIP_TOTAL_BYTES` dla sumy wpisów).
+ * Pole `bytes` przechowuje rozmiar pełnej kopii po rozpakowaniu, a `limitBytes` limit,
+ * względem którego iloraz wykorzystania (`ratio`) jest większy — zachowuje to zgodność
+ * z interfejsem `BackupSizeEvaluation` bez konieczności zmiany jego kształtu w UI.
+ */
+export function evaluateZipBackupExport(
+  fullEntryBytes: number,
+  totalUncompressedBytes: number
+): BackupSizeEvaluation {
+  const safeFull = Number.isFinite(fullEntryBytes) && fullEntryBytes > 0 ? fullEntryBytes : 0;
+  const safeTotal =
+    Number.isFinite(totalUncompressedBytes) && totalUncompressedBytes > 0
+      ? totalUncompressedBytes
+      : 0;
+
+  const entryRatio = safeFull / MAX_ZIP_ENTRY_BYTES;
+  const totalRatio = safeTotal / MAX_ZIP_TOTAL_BYTES;
+  const overLimit = safeFull > MAX_ZIP_ENTRY_BYTES || safeTotal > MAX_ZIP_TOTAL_BYTES;
+  const nearLimit =
+    !overLimit &&
+    (entryRatio >= NEAR_IMPORT_LIMIT_RATIO || totalRatio >= NEAR_IMPORT_LIMIT_RATIO);
+  const isTotalDominant = totalRatio > entryRatio;
+
+  return {
+    bytes: safeFull,
+    limitBytes: isTotalDominant ? MAX_ZIP_TOTAL_BYTES : MAX_ZIP_ENTRY_BYTES,
+    ratio: Math.max(entryRatio, totalRatio),
+    nearLimit,
+    overLimit,
+  };
+}
+
 export function formatFileSizeMiB(bytes: number): string {
   const mib = bytes / (1024 * 1024);
   return `${mib.toFixed(1).replace('.', ',')} MiB`;

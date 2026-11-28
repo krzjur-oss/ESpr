@@ -17,6 +17,7 @@ import {
   MAX_IMPORT_FILE_MIB,
   OVERSIZED_BACKUP_RECOVERY_HINT,
   evaluateBackupExportSize,
+  evaluateZipBackupExport,
   formatFileSizeMiB,
 } from '../utils/importLimits';
 import {
@@ -89,13 +90,15 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
     jsonBytes: number;
     jsonEval: BackupSizeEvaluation;
     zipBytes: number;
+    zipUncompressedBytes: number;
     zipEval: BackupSizeEvaluation;
     isCalculating: boolean;
   }>(() => ({
     jsonBytes: 0,
     jsonEval: evaluateBackupExportSize(0),
     zipBytes: 0,
-    zipEval: evaluateBackupExportSize(0),
+    zipUncompressedBytes: 0,
+    zipEval: evaluateZipBackupExport(0, 0),
     isCalculating: true,
   }));
 
@@ -112,6 +115,7 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
         jsonBytes: jsonStats.byteLength,
         jsonEval: jsonStats.evaluation,
         zipBytes: zipStats.bytes.byteLength,
+        zipUncompressedBytes: zipStats.fullEntryBytes,
         zipEval: zipStats.evaluation,
         isCalculating: false,
       });
@@ -282,7 +286,7 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
                 <strong className="font-mono-tabular text-slate-900">
                   {sizeEstimate.isCalculating
                     ? 'Obliczanie…'
-                    : `ZIP ${formatFileSizeMiB(sizeEstimate.zipBytes)} · JSON ${formatFileSizeMiB(sizeEstimate.jsonBytes)}`}
+                    : `ZIP ${formatFileSizeMiB(sizeEstimate.zipBytes)} (po rozpakowaniu ${formatFileSizeMiB(sizeEstimate.zipUncompressedBytes)}) · JSON ${formatFileSizeMiB(sizeEstimate.jsonBytes)}`}
                 </strong>{' '}
                 <span className="text-slate-500">(limit importu: {MAX_IMPORT_FILE_MIB} MiB)</span>
               </p>
@@ -355,7 +359,7 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
                   if (res.evaluation.overLimit) {
                     setFeedback({
                       type: 'warning',
-                      message: `Pobrano archiwum ZIP (${formatFileSizeMiB(res.byteLength)}), ale przekracza ono limit importu (${MAX_IMPORT_FILE_MIB} MiB) i nie zostanie wczytane przez aplikację w tej wersji. Aby uzyskać mniejszą kopię do przenoszenia, wybierz pojedynczy rok szkolny lub osobne eksporty.${
+                      message: `Pobrano archiwum ZIP (${formatFileSizeMiB(res.byteLength)}), jednak po rozpakowaniu pełna kopia ma rozmiar ${formatFileSizeMiB(res.uncompressedBytes)} i przekracza limit importu (${MAX_IMPORT_FILE_MIB} MiB), dlatego nie zostanie wczytana przez aplikację w tej wersji. Aby uzyskać mniejszą kopię do przenoszenia, wybierz pojedynczy rok szkolny lub osobne eksporty.${
                         !res.isFullBackup
                           ? ' Eksport częściowy nie resetuje przypomnienia o pełnej kopii.'
                           : ''

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.3';
+export const APP_VERSION = '1.8.4';
 export const APP_RELEASE_DATE = 'listopad 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.4',
+    date: 'listopad 2026',
+    title: 'Poprawa oceny rozmiaru eksportu ZIP, podział kodu (lazy loading) i porządki dokumentacji',
+    summary:
+      'Naprawiono ocenę rozmiaru archiwów .zip względem limitów rozpakowanego importu (25 MiB / 60 MiB), wprowadzono leniwe ładowanie panelu kopii zapasowej i okien dialogowych oraz zaktualizowano dokumentację, ścieżki ikon i testy UI.',
+    changes: [
+      'Poprawiono ocenę rozmiaru eksportu archiwum .zip (evaluateZipBackupExport w importLimits.ts oraz buildBackupZipPackage / buildBackupZipWithStats w zipBackup.ts), aby limit importu był oceniany na podstawie rozmiaru pełnej kopii po rozpakowaniu (25 MiB) oraz łącznego rozmiaru wpisów (60 MiB), a nie rozmiaru skompresowanego pliku .zip.',
+      'W zakładce „Kopia JSON” dodano podgląd rozmiaru archiwum .zip zarówno po spakowaniu, jak i po rozpakowaniu oraz zaktualizowano komunikat ostrzegawczy po pobraniu, informując wprost o przekroczeniu limitu po rozpakowaniu.',
+      'Rozszerzono podział kodu (React.lazy + Suspense) o BackupJsonView, SharePhrasesModal, ExportSupervisionModal i SupervisionDiffModal, zmniejszając rozmiar głównego pakietu startowego i zachowując pełny precache Workbox offline.',
+      'Zaktualizowano ścieżki ikon w index.html na %BASE_URL% (poprawna obsługa wdrożeń w podkatalogu, np. /ESpr/), dodano cache: npm w workflow GitHub Actions, skorygowano odwołania w dokumentacji i regulaminie oraz dodano testy UI (jsdom + @testing-library/react) dla ConfirmModal i BackupJsonView.',
+    ],
+  },
   {
     version: '1.8.3',
     date: 'listopad 2026',

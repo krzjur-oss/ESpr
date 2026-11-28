@@ -17,25 +17,21 @@ import {
   X,
 } from 'lucide-react';
 import type { AboutSection } from './components/AboutView';
-import { BackupJsonView } from './components/BackupJsonView';
 import { BackupReminderBanner } from './components/BackupReminderBanner';
 import { ConclusionPickerModal } from './components/ConclusionPickerModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import type { SupervisionImportFeedback } from './components/DirectorSupervisionView';
 import { DocumentSidebar, DocumentSortOption } from './components/DocumentSidebar';
-import { ExportSupervisionModal } from './components/ExportSupervisionModal';
 import { NewYearRolloverModal } from './components/NewYearRolloverModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PdfProgressBar } from './components/PdfProgressBar';
 import { ProfileView } from './components/ProfileView';
 import { SaveTemplateModal } from './components/SaveTemplateModal';
-import {
+import type {
   PhrasesImportPayload,
   PhrasesImportSummary,
-  SharePhrasesModal,
   SharePhrasesModalMode,
 } from './components/SharePhrasesModal';
-import { SupervisionDiffModal } from './components/SupervisionDiffModal';
 import { TemplatePickerModal } from './components/TemplatePickerModal';
 import { TermsOnboardingModal } from './components/TermsOnboardingModal';
 import { TopBar } from './components/TopBar';
@@ -139,6 +135,26 @@ const DirectorSupervisionView = lazy(() =>
 const WnioskiDatabaseView = lazy(() =>
   import('./components/WnioskiDatabaseView').then((m) => ({
     default: m.WnioskiDatabaseView,
+  }))
+);
+const BackupJsonView = lazy(() =>
+  import('./components/BackupJsonView').then((m) => ({
+    default: m.BackupJsonView,
+  }))
+);
+const SharePhrasesModal = lazy(() =>
+  import('./components/SharePhrasesModal').then((m) => ({
+    default: m.SharePhrasesModal,
+  }))
+);
+const ExportSupervisionModal = lazy(() =>
+  import('./components/ExportSupervisionModal').then((m) => ({
+    default: m.ExportSupervisionModal,
+  }))
+);
+const SupervisionDiffModal = lazy(() =>
+  import('./components/SupervisionDiffModal').then((m) => ({
+    default: m.SupervisionDiffModal,
   }))
 );
 
@@ -1965,19 +1981,27 @@ export default function App() {
         )}
 
         {activeTab === 'kopia_json' && (
-          <BackupJsonView
-            state={state}
-            lastBackupExportAt={backupReminderMeta.lastBackupExportAt}
-            lastPartialBackupExportAt={backupReminderMeta.lastPartialBackupExportAt}
-            onImportState={(nextState, warnings) => {
-              setBackupDownloadFirst(true);
-              setConfirmDialog({ kind: 'import_backup', nextState, warnings });
-            }}
-            onRequestFullReset={() => setConfirmDialog({ kind: 'reset_all' })}
-            onOpenShareModal={(mode) => setSharePhrasesModalMode(mode)}
-            onOpenSupervisionExport={() => setExportSupervisionOpen(true)}
-            onGoToSupervision={() => setActiveTab('nadzor')}
-          />
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center p-10 text-sm text-slate-600">
+                Wczytywanie panelu kopii zapasowej…
+              </div>
+            }
+          >
+            <BackupJsonView
+              state={state}
+              lastBackupExportAt={backupReminderMeta.lastBackupExportAt}
+              lastPartialBackupExportAt={backupReminderMeta.lastPartialBackupExportAt}
+              onImportState={(nextState, warnings) => {
+                setBackupDownloadFirst(true);
+                setConfirmDialog({ kind: 'import_backup', nextState, warnings });
+              }}
+              onRequestFullReset={() => setConfirmDialog({ kind: 'reset_all' })}
+              onOpenShareModal={(mode) => setSharePhrasesModalMode(mode)}
+              onOpenSupervisionExport={() => setExportSupervisionOpen(true)}
+              onGoToSupervision={() => setActiveTab('nadzor')}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'o_programie' && (
@@ -2459,34 +2483,46 @@ export default function App() {
         onSave={handleAddCustomTemplate}
       />
 
-      <SharePhrasesModal
-        isOpen={sharePhrasesModalMode !== null}
-        initialMode={sharePhrasesModalMode ?? 'export'}
-        customWnioski={state.customWnioski}
-        customTemplates={state.customTemplates}
-        onClose={() => setSharePhrasesModalMode(null)}
-        onImportPhrases={handleImportPhrases}
-      />
+      {sharePhrasesModalMode !== null && (
+        <Suspense fallback={null}>
+          <SharePhrasesModal
+            isOpen={true}
+            initialMode={sharePhrasesModalMode}
+            customWnioski={state.customWnioski}
+            customTemplates={state.customTemplates}
+            onClose={() => setSharePhrasesModalMode(null)}
+            onImportPhrases={handleImportPhrases}
+          />
+        </Suspense>
+      )}
 
-      <ExportSupervisionModal
-        isOpen={exportSupervisionOpen}
-        profile={state.profile}
-        documents={state.documents}
-        availableYears={availableYears}
-        defaultYearFilter={yearFilter}
-        onClose={() => setExportSupervisionOpen(false)}
-        onUpdateProfileName={(fullName) =>
-          updateProfile({ ...state.profile, fullName })
-        }
-      />
+      {exportSupervisionOpen && (
+        <Suspense fallback={null}>
+          <ExportSupervisionModal
+            isOpen={true}
+            profile={state.profile}
+            documents={state.documents}
+            availableYears={availableYears}
+            defaultYearFilter={yearFilter}
+            onClose={() => setExportSupervisionOpen(false)}
+            onUpdateProfileName={(fullName) =>
+              updateProfile({ ...state.profile, fullName })
+            }
+          />
+        </Suspense>
+      )}
 
-      <SupervisionDiffModal
-        diff={diffQueue[0] ?? null}
-        queueIndex={Math.max(0, diffQueueTotal - diffQueue.length)}
-        queueTotal={diffQueueTotal}
-        onResolve={handleResolveSupervisionDiff}
-        onSkip={handleSkipSupervisionDiff}
-      />
+      {diffQueue.length > 0 && (
+        <Suspense fallback={null}>
+          <SupervisionDiffModal
+            diff={diffQueue[0] ?? null}
+            queueIndex={Math.max(0, diffQueueTotal - diffQueue.length)}
+            queueTotal={diffQueueTotal}
+            onResolve={handleResolveSupervisionDiff}
+            onSkip={handleSkipSupervisionDiff}
+          />
+        </Suspense>
+      )}
 
       <NewYearRolloverModal
         isOpen={rolloverOpen}
