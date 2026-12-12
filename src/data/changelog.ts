@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.6';
+export const APP_VERSION = '1.8.7';
 export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.7',
+    date: 'grudzień 2026',
+    title: 'Alfabetyczne sortowanie klas (cyfry arabskie i rzymskie) w całym programie',
+    summary:
+      'Ujednolicono naturalne i alfabetyczne sortowanie klas z obsługą zarówno liczb arabskich (np. 2A przed 10A), jak i cyfr rzymskich (np. II A przed IV A) we wszystkich zestawieniach, sprawozdaniach do dyrektora, wydrukach PDF, eksporcie oraz Profilu nauczyciela.',
+    changes: [
+      'Wprowadzono wspólny mechanizm naturalnego sortowania nazw klas (z obsługą prefiksów typu „kl.”, liczb arabskich, cyfr rzymskich I–XII oraz liter oddziałów bez błędnego rozpoznawania wyrazów takich jak „Integracyjna”).',
+      'W sprawozdaniu zbiorczym koordynatora uporządkowano wiersze tabeli oraz scalone listy klas w punktach 03 i 04 („Kl. ...:”) zarówno podczas zaczytywania danych z kart, jak i bezpośrednio podczas wyświetlania, drukowania oraz eksportu do PDF.',
+      'W wydruku i eksporcie PDF kompletu kart z Kreatora karty z przypisaną klasą układają się teraz alfabetycznie według klasy, a karty bez klasy (np. specjalisty lub zbiorcze) trafiają na koniec kompletu; w panelu bocznym dodano także opcję sortowania „Klasa A–Z”.',
+      'Ujednolicono kolejność klas na liście wyboru oraz w eksportowanej paczce do dyrektora, w zbiorczych raportach klas w Nadzorze dyrektora (z obsługą cyfr rzymskich) oraz na liście klas i podpowiedziach w Profilu nauczyciela; rozbudowano testy automatyczne Vitest i jsdom do 85 scenariuszy.',
+    ],
+  },
   {
     version: '1.8.6',
     date: 'grudzień 2026',

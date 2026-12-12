@@ -15,6 +15,7 @@ import {
   UzasadnienieNieklasyfikowaniaDoc,
   ZbiorczeEfektyDoc,
 } from '../../types/reports';
+import { compareClassNames } from '../../utils/classSorting';
 
 interface PrintDocumentRendererProps {
   doc: ReportDocument;
@@ -270,7 +271,9 @@ const ZbiorczeEfektyPrint: React.FC<{ doc: ZbiorczeEfektyDoc }> = ({ doc }) => (
           </tr>
         </thead>
         <tbody>
-          {doc.rows.map((r) => (
+          {[...doc.rows]
+            .sort((a, b) => compareClassNames(a.className, b.className))
+            .map((r) => (
             <tr key={r.id} className="border-b border-slate-200 align-top">
               <td className="px-2 py-1.5 border-r border-slate-300 font-semibold">{r.className || '—'}</td>
               <td className="px-2 py-1.5 border-r border-slate-300">{r.teacherName || '—'}</td>

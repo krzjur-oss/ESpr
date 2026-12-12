@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { SemesterType, SubjectAssignment, TeacherProfile } from '../types/reports';
+import { sortClassNames } from '../utils/classSorting';
 import { createId, getSemesterPeriodTexts } from '../utils/documentFactory';
 import { Field, SectionHeader, inputClass } from './forms/FormPrimitives';
 
@@ -57,7 +58,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const addClass = () => {
     const val = newClassInput.trim();
     if (!val || profile.classesList.includes(val)) return;
-    update({ classesList: [...profile.classesList, val] });
+    update({ classesList: sortClassNames([...profile.classesList, val]) });
     setNewClassInput('');
   };
 
@@ -307,7 +308,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {profile.classesList.map((cls) => (
+              {sortClassNames(profile.classesList).map((cls) => (
                 <span
                   key={cls}
                   className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"

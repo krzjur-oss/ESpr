@@ -17,6 +17,7 @@ import {
   ZbiorczeEfektyDoc,
   ZbiorczeRow,
 } from '../types/reports';
+import { compareClassNames, sortClassNames } from './classSorting';
 
 export function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -814,7 +815,8 @@ function mergeCardFieldLines(
   const mergedLines: string[] = [];
 
   for (const group of groupsMap.values()) {
-    const classPrefix = group.classes.length > 0 ? `Kl. ${group.classes.join(', ')}: ` : '';
+    const sortedClasses = sortClassNames(group.classes);
+    const classPrefix = sortedClasses.length > 0 ? `Kl. ${sortedClasses.join(', ')}: ` : '';
     mergedLines.push(`${bullet}${classPrefix}${group.displayText}`);
   }
 
@@ -844,16 +846,22 @@ export function aggregateIntoCoordinatorDocWithStats(
     };
   }
 
-  const rows: ZbiorczeRow[] = matchingCards.map((c) => ({
-    id: createId(),
-    className: c.className || '—',
-    teacherName: c.teacherName || '—',
-    curriculumStatus: c.curriculumStatus,
-    curriculumDetails: c.curriculumScope || c.curriculumNotes || '',
-    failingCount: c.failingGradesCount,
-    excellentCount: c.excellentGradesCount,
-    notes: c.gradesNotes || '',
-  }));
+  const rows: ZbiorczeRow[] = matchingCards
+    .map((c) => ({
+      id: createId(),
+      className: c.className || '—',
+      teacherName: c.teacherName || '—',
+      curriculumStatus: c.curriculumStatus,
+      curriculumDetails: c.curriculumScope || c.curriculumNotes || '',
+      failingCount: c.failingGradesCount,
+      excellentCount: c.excellentGradesCount,
+      notes: c.gradesNotes || '',
+    }))
+    .sort((a, b) => {
+      const byClass = compareClassNames(a.className, b.className);
+      if (byClass !== 0) return byClass;
+      return a.teacherName.localeCompare(b.teacherName, 'pl', { sensitivity: 'base' });
+    });
 
   const achievementsMerged = mergeCardFieldLines(matchingCards, (c) =>
     !c.competitionsNone ? c.competitionsDetails : ''

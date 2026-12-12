@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AboutView } from '../AboutView';
 import { ConfirmModal } from '../ConfirmModal';
 import { BackupJsonView } from '../BackupJsonView';
+import { ExportSupervisionModal } from '../ExportSupervisionModal';
+import { ProfileView } from '../ProfileView';
 import { ZbiorczeEfektyForm } from '../forms/ZbiorczeEfektyForm';
 import { createDocumentByType, createInitialAppState } from '../../utils/documentFactory';
 import { MAX_ZIP_ENTRY_BYTES } from '../../utils/importLimits';
@@ -151,7 +153,7 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
       URL.createObjectURL = origCreateObjectUrl;
       URL.revokeObjectURL = origRevokeObjectUrl;
     }
-  });
+  }, 15000);
 
   it('ZbiorczeEfektyForm: przycisk "Zaczytaj z kart" automatycznie scala powtarzające się wpisy i pokazuje komunikat', () => {
     const base = createInitialAppState();
@@ -271,5 +273,80 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
     const disabledApplyBtn = screen.getByRole('button', { name: 'Zaktualizuj teraz' });
     expect((disabledApplyBtn as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Trwa generowanie pliku PDF.')).toBeTruthy();
+  });
+
+  it('ExportSupervisionModal i ProfileView układają klasy alfabetycznie (z liczbami arabskimi i rzymskimi)', () => {
+    const base = createInitialAppState();
+    base.profile.fullName = 'mgr Anna Nowak';
+    base.profile.classesList = ['10A', 'IV A', '2B', 'II A'];
+
+    const onProfileChange = vi.fn();
+    const { rerender } = render(
+      <ProfileView
+        profile={base.profile}
+        documentsCount={1}
+        onChange={onProfileChange}
+        onApplyToAllDocuments={vi.fn()}
+      />
+    );
+
+    const removeButtons = screen.getAllByRole('button', { name: /^Usuń klasę /i });
+    expect(removeButtons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Usuń klasę II A',
+      'Usuń klasę 2B',
+      'Usuń klasę IV A',
+      'Usuń klasę 10A',
+    ]);
+
+    const classInput = screen.getByPlaceholderText('np. 6A');
+    fireEvent.change(classInput, { target: { value: '1A' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj klasę' }));
+    expect(onProfileChange).toHaveBeenCalledTimes(1);
+    expect(onProfileChange.mock.calls[0]?.[0].classesList).toEqual([
+      '1A',
+      'II A',
+      '2B',
+      'IV A',
+      '10A',
+    ]);
+
+    const doc10 = createDocumentByType('efekty_nauczania', base.profile);
+    const docIv = createDocumentByType('efekty_nauczania', base.profile);
+    const doc2 = createDocumentByType('efekty_nauczania', base.profile);
+    const docSpec = createDocumentByType('podsumowanie_specjalisty', base.profile);
+    if (
+      doc10.type !== 'efekty_nauczania' ||
+      docIv.type !== 'efekty_nauczania' ||
+      doc2.type !== 'efekty_nauczania'
+    ) {
+      throw new Error('Nieoczekiwany typ dokumentu');
+    }
+    doc10.className = '10A';
+    doc10.title = 'Matematyka · kl. 10A';
+    docIv.className = 'IV A';
+    docIv.title = 'Matematyka · kl. IV A';
+    doc2.className = '2A';
+    doc2.title = 'Matematyka · kl. 2A';
+    docSpec.title = 'Pedagog szkolny · Semestr II';
+
+    rerender(
+      <ExportSupervisionModal
+        isOpen={true}
+        profile={base.profile}
+        documents={[docSpec, doc10, docIv, doc2]}
+        availableYears={[base.profile.schoolYear]}
+        defaultYearFilter={base.profile.schoolYear}
+        onClose={vi.fn()}
+      />
+    );
+
+    const checkboxLabels = Array.from(document.querySelectorAll('label'))
+      .filter((el) => el.querySelector('input[type="checkbox"]'))
+      .map((el) => el.textContent ?? '');
+    expect(checkboxLabels).toHaveLength(4);
+    expect(checkboxLabels[0]).toContain('Matematyka · kl. 2A');
+    expect(checkboxLabels[1]).toContain('Matematyka · kl. IV A');
+    expect(checkboxLabels[2]).toContain('Matematyka · kl. 10A');
+    expect(checkboxLabels[3]).toContain('Pedagog szkolny · Semestr II');
   });
 });

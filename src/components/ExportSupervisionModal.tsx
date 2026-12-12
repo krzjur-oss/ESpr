@@ -6,6 +6,7 @@ import {
   SemesterType,
   TeacherProfile,
 } from '../types/reports';
+import { sortDocumentsByClass } from '../utils/classSorting';
 import { exportSupervisionPackageAsJson } from '../utils/supervision';
 
 interface ExportSupervisionModalProps {
@@ -44,7 +45,7 @@ export const ExportSupervisionModal: React.FC<ExportSupervisionModalProps> = ({
   }, []);
 
   const candidateDocuments = useMemo(() => {
-    return documents.filter((doc) => {
+    const filtered = documents.filter((doc) => {
       if (yearFilter !== 'all') {
         const docYear = doc.schoolYear?.trim() || 'Bez roku';
         if (docYear !== yearFilter) return false;
@@ -61,6 +62,7 @@ export const ExportSupervisionModal: React.FC<ExportSupervisionModalProps> = ({
       }
       return true;
     });
+    return sortDocumentsByClass(filtered);
   }, [documents, yearFilter, semesterFilter]);
 
   useEffect(() => {

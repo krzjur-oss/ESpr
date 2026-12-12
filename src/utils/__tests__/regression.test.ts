@@ -5,6 +5,10 @@ import { ClassCollectivePrintSheet } from '../../components/print/ClassCollectiv
 import { PrintDocumentRenderer } from '../../components/print/PrintDocumentRenderer';
 import { DocumentType } from '../../types/reports';
 import {
+  sortClassNames,
+  sortDocumentsByClass,
+} from '../classSorting';
+import {
   aggregateIntoCoordinatorDoc,
   aggregateIntoCoordinatorDocWithStats,
   cloneDocumentsForNewSchoolYear,
@@ -531,6 +535,112 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
         'Kl. 1A, 1B: Wyjście do teatru\nKl. 1A: Wizyta w muzeum'
       );
       expect(resSubject.mergedDuplicatesCount).toBe(5);
+    }
+  });
+
+  it('sortuje klasy alfabetycznie (liczby arabskie i rzymskie) w zestawieniach zbiorczych, na wydruku i w kompletach dokumentów', () => {
+    expect(sortClassNames(['10A', '2B', '1A', '2A'])).toEqual(['1A', '2A', '2B', '10A']);
+    expect(sortClassNames(['IV A', 'II B', 'I A', 'III A', 'II A', 'VIII C'])).toEqual([
+      'I A',
+      'II A',
+      'II B',
+      'III A',
+      'IV A',
+      'VIII C',
+    ]);
+    expect(sortClassNames(['Integracyjna', 'kl. 3B', '1A', 'II B', ''])).toEqual([
+      '1A',
+      'II B',
+      'kl. 3B',
+      'Integracyjna',
+      '',
+    ]);
+
+    const profile = createDefaultProfile();
+    profile.schoolYear = '2026/2027';
+    profile.defaultSemester = 'I';
+
+    const c10 = createDocumentByType('efekty_nauczania', profile);
+    const cIv = createDocumentByType('efekty_nauczania', profile);
+    const cIi = createDocumentByType('efekty_nauczania', profile);
+    const c2a = createDocumentByType('efekty_nauczania', profile);
+    const homeroom1a = createDocumentByType('karta_informacyjna', profile);
+    const specialist = createDocumentByType('podsumowanie_specjalisty', profile);
+
+    if (
+      c10.type !== 'efekty_nauczania' ||
+      cIv.type !== 'efekty_nauczania' ||
+      cIi.type !== 'efekty_nauczania' ||
+      c2a.type !== 'efekty_nauczania' ||
+      homeroom1a.type !== 'karta_informacyjna'
+    ) {
+      throw new Error('Nieoczekiwany typ dokumentu');
+    }
+
+    c10.className = '10A';
+    c10.educationalTrips = 'Wyjazd zimowy';
+    cIv.className = 'IV A';
+    cIv.educationalTrips = 'Wyjazd zimowy';
+    cIi.className = 'II B';
+    cIi.educationalTrips = 'Wyjazd zimowy';
+    c2a.className = '2A';
+    c2a.educationalTrips = 'Wyjazd zimowy';
+    homeroom1a.homeroomClass = '1A';
+
+    // Komplet dokumentów: najpierw karty z klasą (arabskie i rzymskie po poziomie), potem bez klasy
+    const sortedBatch = sortDocumentsByClass([specialist, c10, cIv, c2a, cIi, homeroom1a]);
+    expect(sortedBatch.map((d) => d.id)).toEqual([
+      homeroom1a.id,
+      c2a.id,
+      cIi.id,
+      cIv.id,
+      c10.id,
+      specialist.id,
+    ]);
+
+    // Sprawozdanie zbiorcze koordynatora: posortowana tabela oraz prefiks Kl. przy scalaniu
+    const coord = createDocumentByType('zbiorcze_efekty', profile);
+    if (coord.type !== 'zbiorcze_efekty') throw new Error('Nieoczekiwany typ');
+    const aggregated = aggregateIntoCoordinatorDocWithStats([c10, cIv, cIi, c2a, coord], coord);
+    expect(aggregated.doc.rows.map((r) => r.className)).toEqual(['2A', 'II B', 'IV A', '10A']);
+    expect(aggregated.doc.educationalTrips).toBe('Kl. 2A, II B, IV A, 10A: Wyjazd zimowy');
+
+    // Wydruk A4 sprawozdania zbiorczego sortuje także wiersze dopisane ręcznie w dowolnej kolejności
+    const manualCoord = {
+      ...coord,
+      rows: [
+        { ...coord.rows[0]!, id: 'r1', className: '10A' },
+        { ...coord.rows[0]!, id: 'r2', className: 'IV A' },
+        { ...coord.rows[0]!, id: 'r3', className: '—' },
+        { ...coord.rows[0]!, id: 'r4', className: 'II A' },
+        { ...coord.rows[0]!, id: 'r5', className: '2B' },
+      ],
+    };
+    const printHtml = renderToStaticMarkup(
+      React.createElement(PrintDocumentRenderer, { doc: manualCoord, isLast: true })
+    );
+    const idxIi = printHtml.indexOf('>II A<');
+    const idx2b = printHtml.indexOf('>2B<');
+    const idxIv = printHtml.indexOf('>IV A<');
+    const idx10 = printHtml.indexOf('>10A<');
+    expect(idxIi).toBeGreaterThan(-1);
+    expect(idxIi).toBeLessThan(idx2b);
+    expect(idx2b).toBeLessThan(idxIv);
+    expect(idxIv).toBeLessThan(idx10);
+
+    // Panel Nadzoru dyrektora porządkuje klasy z obsługą cyfr rzymskich i arabskich
+    const pkg = buildSupervisionPackagePayload(profile, [c10, cIv, cIi, homeroom1a], {
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'all',
+    });
+    const parsed = validateAndParseSupervisionPackageJson(JSON.stringify(pkg));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const collective = aggregateClassCollectiveReports([parsed.pkg], {}, {
+        schoolYear: '2026/2027',
+        semester: 'all',
+      });
+      expect(collective.map((r) => r.className)).toEqual(['1A', 'IIB', 'IVA', '10A']);
     }
   });
 });

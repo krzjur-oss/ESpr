@@ -4,6 +4,20 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.7] — grudzień 2026
+
+**Alfabetyczne sortowanie klas (cyfry arabskie i rzymskie) w całym programie**
+
+Ujednolicono naturalne i alfabetyczne sortowanie klas z obsługą liczb arabskich (`1A`, `2A`, `10A`) oraz cyfr rzymskich (`I`–`XII`, np. `II A` przed `IV A`) we wszystkich zestawieniach, sprawozdaniach do dyrektora, wydrukach PDF, eksporcie oraz Profilu nauczyciela.
+
+- Dodano moduł `src/utils/classSorting.ts` (`compareClassNames`, `sortClassNames`, `sortDocumentsByClass`) z obsługą prefiksów („kl.”, „klasa”), liczb arabskich, cyfr rzymskich `I`–`XII` oraz polskim sortowaniem oddziałów, przy bezpiecznym pomijaniu zwykłych słów (np. „Integracyjna”) i przesuwaniu kart bez klasy na koniec.
+- Zaktualizowano `src/utils/supervision.ts`, dzięki czemu raporty zbiorcze i wydruki PDF w **Nadzorze dyrektora** sortują klasy z uwzględnieniem cyfr rzymskich i arabskich.
+- W **Sprawozdaniu zbiorczym koordynatora** (`src/utils/documentFactory.ts` oraz `ZbiorczeEfektyPrint` w `src/components/print/PrintDocumentRenderer.tsx`) uporządkowano wiersze tabeli oraz scalone etykiety `Kl. ...:` w pkt 03–04 zarówno w funkcji **„Zaczytaj z kart”**, jak i bezpośrednio na podglądzie A4, wydruku oraz w eksporcie PDF.
+- W **Kreatorze** (`src/App.tsx` i `src/components/DocumentSidebar.tsx`) posortowano komplet dokumentów do wydruku i PDF według klas (najpierw karty z klasą, potem bez klasy) oraz dodano w panelu bocznym sortowanie **„Klasa A–Z”**; uporządkowano też listę kart w oknie eksportu do dyrektora (`src/components/ExportSupervisionModal.tsx`) oraz listę klas i podpowiedzi w **Profilu nauczyciela** (`src/components/ProfileView.tsx`, `src/components/forms/ProfileComboInput.tsx`).
+- Rozbudowano testy jednostkowe i komponentów UI w `jsdom` (łącznie **85 testów** w 7 plikach testowych Vitest).
+
+---
+
 ## [1.8.6] — grudzień 2026
 
 **Ręczne sprawdzanie aktualizacji w „O programie” i komunikat po aktualizacji**

@@ -76,6 +76,7 @@ import {
   duplicateDocument,
   findSubjectAssignment,
 } from './utils/documentFactory';
+import { compareDocumentsByClass, sortDocumentsByClass } from './utils/classSorting';
 import { exportElementsToPdf, PdfExportProgress } from './utils/pdfExport';
 import { triggerWindowPrint } from './utils/printDocument';
 import {
@@ -426,6 +427,9 @@ export default function App() {
     });
 
     return [...filtered].sort((a, b) => {
+      if (sidebarSortBy === 'class_asc') {
+        return compareDocumentsByClass(a, b);
+      }
       if (sidebarSortBy === 'title_asc') {
         const titleA = (a.title || DOCUMENT_TYPE_LABELS[a.type]).trim();
         const titleB = (b.title || DOCUMENT_TYPE_LABELS[b.type]).trim();
@@ -450,9 +454,11 @@ export default function App() {
 
   const batchDocuments = useMemo(
     () =>
-      selectedBatchDocuments.length > 0
-        ? selectedBatchDocuments
-        : sidebarFilteredDocuments,
+      sortDocumentsByClass(
+        selectedBatchDocuments.length > 0
+          ? selectedBatchDocuments
+          : sidebarFilteredDocuments
+      ),
     [selectedBatchDocuments, sidebarFilteredDocuments]
   );
 

@@ -25,7 +25,7 @@ import {
 import { PdfExportProgress } from '../utils/pdfExport';
 import { PdfProgressBar } from './PdfProgressBar';
 
-export type DocumentSortOption = 'newest' | 'oldest' | 'title_asc';
+export type DocumentSortOption = 'newest' | 'oldest' | 'title_asc' | 'class_asc';
 
 interface DocumentSidebarProps {
   documents: ReportDocument[];
@@ -464,6 +464,7 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
               <option value="newest">Najnowsze</option>
               <option value="oldest">Najstarsze</option>
               <option value="title_asc">Tytuł A–Z</option>
+              <option value="class_asc">Klasa A–Z</option>
             </select>
           </div>
         </div>

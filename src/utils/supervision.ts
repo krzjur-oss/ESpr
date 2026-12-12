@@ -7,9 +7,12 @@ import {
   TeacherProfile,
   TeacherSupervisionPackage,
 } from '../types/reports';
+import { sortClassNames } from './classSorting';
 import { createId } from './documentFactory';
 import { triggerJsonDownload } from './download';
 import { formatLocalDateTag } from './importLimits';
+
+export { sortClassNames };
 
 export interface SupervisionPackageJsonPayload {
   app: 'E-Sprawozdania';
@@ -151,10 +154,6 @@ export function normalizeClassKey(raw: string): string {
     return '';
   }
   return cleaned;
-}
-
-export function sortClassNames(classes: string[]): string[] {
-  return [...classes].sort((a, b) => a.localeCompare(b, 'pl', { numeric: true, sensitivity: 'base' }));
 }
 
 export function buildTeacherKey(profile: TeacherProfile, docs: ReportDocument[] = []): string {

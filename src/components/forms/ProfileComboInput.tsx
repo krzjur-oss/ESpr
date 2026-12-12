@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { SubjectAssignment, TeacherProfile } from '../../types/reports';
+import { sortClassNames } from '../../utils/classSorting';
 import { scoreClassScopeMatch } from '../../utils/documentFactory';
 import { inputClass } from './FormPrimitives';
 
@@ -312,7 +313,7 @@ export function getProfileClassOptions(
       subtitle: 'Wychowawstwo w Profilu',
     });
   }
-  for (const cls of profile.classesList) {
+  for (const cls of sortClassNames(profile.classesList)) {
     items.push({ value: cls.trim() });
   }
   if (extra) items.push(...extra);
