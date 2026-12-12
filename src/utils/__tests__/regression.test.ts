@@ -11,6 +11,7 @@ import {
 import {
   aggregateIntoCoordinatorDoc,
   aggregateIntoCoordinatorDocWithStats,
+  clearDocumentFields,
   cloneDocumentsForNewSchoolYear,
   createDefaultProfile,
   createDocumentByType,
@@ -29,6 +30,7 @@ import {
   diffSupervisionPackage,
   exportSupervisionPackageAsJson,
   findNameOnlySupervisionMatchIndex,
+  inferKartaInformacyjnaSemester,
   mergeSupervisionBatch,
 } from '../supervision';
 
@@ -641,6 +643,284 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
         semester: 'all',
       });
       expect(collective.map((r) => r.className)).toEqual(['1A', 'IIB', 'IVA', '10A']);
+    }
+  });
+
+  it('dopasowuje programy przedmiotowe bez błędnej interpretacji słowa "Integracyjna" i z obsługą cyfr rzymskich', () => {
+    const profile = createDefaultProfile();
+    profile.subjectAssignments = [
+      {
+        id: 'early',
+        subject: 'Edukacja wczesnoszkolna',
+        classScope: '1-3',
+        programNumber: 'PROG-1-3',
+        textbookNumber: '',
+        textbookTitle: '',
+      },
+      {
+        id: 'high',
+        subject: 'Język polski',
+        classScope: 'IX-XII',
+        programNumber: 'PROG-LO',
+        textbookNumber: '',
+        textbookTitle: '',
+      },
+    ];
+
+    expect(
+      findSubjectAssignment(profile, 'Edukacja wczesnoszkolna', 'Integracyjna')?.programNumber
+    ).toBeUndefined();
+    expect(findSubjectAssignment(profile, 'Język polski', 'X A')?.programNumber).toBe('PROG-LO');
+  });
+
+  it('czyści wyłącznie treść pól formularza (Wyczyść kartę), zachowując dane nagłówkowe i tożsamość karty', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Anna Kowalska';
+    profile.schoolYear = '2026/2027';
+
+    const efekty = createDocumentByType('efekty_nauczania', profile);
+    if (efekty.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+    efekty.subject = 'Historia';
+    efekty.className = '6B';
+    efekty.title = 'Historia · kl. 6B · Sem. I';
+    efekty.curriculumNotes = 'Uwagi do usunięcia';
+    efekty.failingGradesCount = '3';
+    efekty.individualPathNotApplicable = false;
+    efekty.individualPathSummary = 'Opis ścieżki';
+    efekty.futureConclusions = 'Wnioski';
+
+    const clearedEfekty = clearDocumentFields(efekty, profile);
+    if (clearedEfekty.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+    expect(clearedEfekty.subject).toBe('Historia');
+    expect(clearedEfekty.className).toBe('6B');
+    expect(clearedEfekty.title).toBe('Historia · kl. 6B · Sem. I');
+    expect(clearedEfekty.curriculumNotes).toBe('');
+    expect(clearedEfekty.failingGradesCount).toBe('0');
+    expect(clearedEfekty.individualPathNotApplicable).toBe(true);
+    expect(clearedEfekty.individualPathSummary).toBe('');
+    expect(clearedEfekty.futureConclusions).toBe('');
+
+    const karta = createDocumentByType('karta_informacyjna', profile);
+    if (karta.type !== 'karta_informacyjna') throw new Error('Nieoczekiwany typ');
+    karta.homeroomClass = '5A';
+    karta.subjectHours = [{ id: 's1', subject: 'Historia', hours: '120' }];
+    karta.studentAchievements = 'Olimpiada';
+    karta.directorTasks = [{ id: 't1', taskType: 'Zadanie', results: 'Wynik', conclusions: 'Wniosek' }];
+    const clearedKarta = clearDocumentFields(karta, profile);
+    if (clearedKarta.type !== 'karta_informacyjna') throw new Error('Nieoczekiwany typ');
+    expect(clearedKarta.homeroomClass).toBe('5A');
+    expect(clearedKarta.subjectHours).toEqual([{ id: 's1', subject: 'Historia', hours: '' }]);
+    expect(clearedKarta.studentAchievements).toBe('');
+    expect(clearedKarta.directorTasks).toHaveLength(1);
+    expect(clearedKarta.directorTasks[0]?.taskType).toBe('');
+
+    const spec = createDocumentByType('podsumowanie_specjalisty', profile);
+    if (spec.type !== 'podsumowanie_specjalisty') throw new Error('Nieoczekiwany typ');
+    spec.role = 'logopeda';
+    spec.studentInfo = 'Janek, kl. 2A';
+    spec.effects = 'Poprawa wymowy';
+    const clearedSpec = clearDocumentFields(spec, profile);
+    if (clearedSpec.type !== 'podsumowanie_specjalisty') throw new Error('Nieoczekiwany typ');
+    expect(clearedSpec.role).toBe('logopeda');
+    expect(clearedSpec.studentInfo).toBe('Janek, kl. 2A');
+    expect(clearedSpec.effects).toBe('');
+
+    const ndst = createDocumentByType('uzasadnienie_ndst', profile);
+    if (ndst.type !== 'uzasadnienie_ndst') throw new Error('Nieoczekiwany typ');
+    ndst.studentName = 'Piotr Z.';
+    ndst.className = '8A';
+    ndst.subject = 'Matematyka';
+    ndst.educationStage = 'klasy IV–VIII';
+    ndst.curriculumGaps = 'Ułamki';
+    ndst.observations = ['brak_zeszytu'];
+    const clearedNdst = clearDocumentFields(ndst, profile);
+    if (clearedNdst.type !== 'uzasadnienie_ndst') throw new Error('Nieoczekiwany typ');
+    expect(clearedNdst.studentName).toBe('Piotr Z.');
+    expect(clearedNdst.className).toBe('8A');
+    expect(clearedNdst.subject).toBe('Matematyka');
+    expect(clearedNdst.educationStage).toBe('klasy IV–VIII');
+    expect(clearedNdst.curriculumGaps).toBe('');
+    expect(clearedNdst.observations).toEqual([]);
+  });
+
+  it('przenoszenie na nowy rok dostosowuje individualPathNotApplicable, okres klasyfikacji i tytuły NKL/NDST', () => {
+    const profile = createDefaultProfile();
+    profile.schoolYear = '2026/2027';
+
+    const efekty = createDocumentByType('efekty_nauczania', profile);
+    const nkl = createDocumentByType('uzasadnienie_nieklasyfikowania', profile);
+    const ndst = createDocumentByType('uzasadnienie_ndst', profile);
+    if (
+      efekty.type !== 'efekty_nauczania' ||
+      nkl.type !== 'uzasadnienie_nieklasyfikowania' ||
+      ndst.type !== 'uzasadnienie_ndst'
+    ) {
+      throw new Error('Nieoczekiwany typ');
+    }
+    efekty.individualPathNotApplicable = false;
+    efekty.individualPathSummary = 'Dawny opis';
+
+    nkl.classificationPeriod = 'srodroczne';
+    nkl.studentName = 'Jan Kowalski';
+    nkl.subject = 'Biologia';
+    nkl.className = '7A';
+
+    ndst.classificationPeriod = 'srodroczne';
+    ndst.studentName = 'Anna Nowak';
+    ndst.subject = 'Chemia';
+    ndst.className = '8B';
+
+    const cleanRolled = cloneDocumentsForNewSchoolYear(
+      [efekty, nkl, ndst],
+      {
+        targetYear: '2027/2028',
+        targetSemester: 'II',
+        mode: 'clean_base',
+        carryOverConclusions: false,
+      },
+      profile
+    );
+    const nextEfekty = cleanRolled[0];
+    const nextNkl = cleanRolled[1];
+    const nextNdst = cleanRolled[2];
+    if (
+      nextEfekty?.type !== 'efekty_nauczania' ||
+      nextNkl?.type !== 'uzasadnienie_nieklasyfikowania' ||
+      nextNdst?.type !== 'uzasadnienie_ndst'
+    ) {
+      throw new Error('Nieoczekiwany typ');
+    }
+    expect(nextEfekty.individualPathNotApplicable).toBe(true);
+    expect(nextEfekty.individualPathSummary).toBe('');
+
+    expect(nextNkl.classificationPeriod).toBe('roczne');
+    expect(nextNkl.studentName).toBe('');
+    expect(nextNkl.title).toContain('NKL');
+    expect(nextNkl.title).not.toContain('Jan Kowalski');
+
+    expect(nextNdst.classificationPeriod).toBe('roczne');
+    expect(nextNdst.studentName).toBe('');
+    expect(nextNdst.title).toContain('NDST');
+    expect(nextNdst.title).not.toContain('Anna Nowak');
+  });
+
+  it('wydruk NDST ukrywa szczegóły niezaznaczonych działań, a wydruk NKL i zbiorczy formatuje procent bez duplikatu %', () => {
+    const profile = createDefaultProfile();
+    const nkl = createDocumentByType('uzasadnienie_nieklasyfikowania', profile);
+    if (nkl.type !== 'uzasadnienie_nieklasyfikowania') throw new Error('Nieoczekiwany typ');
+    nkl.absencePercent = '64%';
+    const nklHtml = renderToStaticMarkup(
+      React.createElement(PrintDocumentRenderer, { doc: nkl, isLast: true })
+    );
+    expect(nklHtml).toContain('>64</span> %');
+    expect(nklHtml).not.toContain('64%%');
+    expect(nklHtml).not.toContain('64%');
+
+    const ndst = createDocumentByType('uzasadnienie_ndst', profile);
+    if (ndst.type !== 'uzasadnienie_ndst') throw new Error('Nieoczekiwany typ');
+    ndst.teacherActions = ['biezace_informowanie_ucznia'];
+    ndst.nextSemesterActions = ['kontakty_z_wychowawca'];
+    ndst.improvementScheduleWhen = 'TAJNY_TERMIN_POPRAWY';
+    ndst.parentsNotifiedDate = 'TAJNA_DATA_RODZICOW';
+    ndst.otherTeacherActionsText = 'TAJNE_INNE_DZIALANIA';
+    ndst.nextSemesterOtherText = 'TAJNY_NASTEPNY_SEMESTR';
+
+    const ndstHtml = renderToStaticMarkup(
+      React.createElement(PrintDocumentRenderer, { doc: ndst, isLast: true })
+    );
+    expect(ndstHtml).not.toContain('TAJNY_TERMIN_POPRAWY');
+    expect(ndstHtml).not.toContain('TAJNA_DATA_RODZICOW');
+    expect(ndstHtml).not.toContain('TAJNE_INNE_DZIALANIA');
+    expect(ndstHtml).not.toContain('TAJNY_NASTEPNY_SEMESTR');
+  });
+
+  it('filtruje Kartę informacyjną po okresie semestru z zachowaniem niejednoznacznych, rozróżnia studentInfo specjalisty i wykrywa pełne różnice', () => {
+    expect(inferKartaInformacyjnaSemester('01.09.2026 – 31.01.2027')).toBe('I');
+    expect(inferKartaInformacyjnaSemester('01.02.2027 – 30.06.2027')).toBe('II');
+    expect(inferKartaInformacyjnaSemester('01.09.2026 – 30.06.2027')).toBeNull();
+    expect(inferKartaInformacyjnaSemester('cały rok szkolny')).toBeNull();
+    expect(inferKartaInformacyjnaSemester('Semestr II')).toBe('II');
+
+    const p = createDefaultProfile();
+    p.senderId = 's1';
+    p.schoolYear = '2026/2027';
+
+    const kartaSem1 = createDocumentByType('karta_informacyjna', p);
+    const kartaSem2 = createDocumentByType('karta_informacyjna', p);
+    const kartaAmbiguous = createDocumentByType('karta_informacyjna', p);
+    if (
+      kartaSem1.type !== 'karta_informacyjna' ||
+      kartaSem2.type !== 'karta_informacyjna' ||
+      kartaAmbiguous.type !== 'karta_informacyjna'
+    ) {
+      throw new Error('Nieoczekiwany typ');
+    }
+    kartaSem1.homeroomClass = '1A';
+    kartaSem1.period = '01.09.2026 – 31.01.2027';
+    kartaSem2.homeroomClass = '2A';
+    kartaSem2.period = '01.02.2027 – 30.06.2027';
+    kartaAmbiguous.homeroomClass = '3A';
+    kartaAmbiguous.period = '01.09.2026 – 30.06.2027';
+
+    const pkg = buildSupervisionPackagePayload(p, [kartaSem1, kartaSem2, kartaAmbiguous], {
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'all',
+    });
+    const parsedPkg = validateAndParseSupervisionPackageJson(JSON.stringify(pkg));
+    expect(parsedPkg.ok).toBe(true);
+    if (parsedPkg.ok) {
+      const sem1Reports = aggregateClassCollectiveReports([parsedPkg.pkg], {}, {
+        schoolYear: '2026/2027',
+        semester: 'I',
+      });
+      expect(sem1Reports.map((r) => r.className)).toEqual(['1A', '3A']);
+
+      const sem2Reports = aggregateClassCollectiveReports([parsedPkg.pkg], {}, {
+        schoolYear: '2026/2027',
+        semester: 'II',
+      });
+      expect(sem2Reports.map((r) => r.className)).toEqual(['2A', '3A']);
+    }
+
+    // Dwie karty specjalisty o tej samej roli i różnym studentInfo nie kolidują w diffie
+    const specA1 = createDocumentByType('podsumowanie_specjalisty', p);
+    const specB1 = createDocumentByType('podsumowanie_specjalisty', p);
+    if (specA1.type !== 'podsumowanie_specjalisty' || specB1.type !== 'podsumowanie_specjalisty') {
+      throw new Error('Nieoczekiwany typ');
+    }
+    specA1.role = 'logopeda';
+    specA1.studentInfo = 'Klasa 1A';
+    specB1.role = 'logopeda';
+    specB1.studentInfo = 'Klasa 2B';
+
+    const specA2 = { ...specA1, id: 'new-id-a', effects: 'Nowe efekty dla 1A' };
+    const specB2 = { ...specB1, id: 'new-id-b' };
+
+    const ndstV1 = createDocumentByType('uzasadnienie_ndst', p);
+    const ndstV2 = { ...ndstV1 };
+    if (ndstV1.type === 'uzasadnienie_ndst' && ndstV2.type === 'uzasadnienie_ndst') {
+      ndstV2.improvementScheduleWhen = '15.05.2027';
+      ndstV2.attachmentNumber = '3';
+    }
+
+    const oldPkgRaw = buildSupervisionPackagePayload(p, [specA1, specB1, ndstV1], {
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'all',
+    });
+    const newPkgRaw = buildSupervisionPackagePayload(p, [specA2, specB2, ndstV2], {
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'all',
+    });
+    const pOld = validateAndParseSupervisionPackageJson(JSON.stringify(oldPkgRaw));
+    const pNew = validateAndParseSupervisionPackageJson(JSON.stringify(newPkgRaw));
+    if (pOld.ok && pNew.ok) {
+      const diff = diffSupervisionPackage(pOld.pkg, pNew.pkg);
+      expect(diff.counts.added).toBe(0);
+      expect(diff.counts.removed).toBe(0);
+      expect(diff.counts.modified).toBe(2);
+      const ndstDiff = diff.documentDiffs.find((d) => d.incomingDoc?.type === 'uzasadnienie_ndst');
+      expect(ndstDiff?.changes.some((c) => c.field === 'improvementScheduleWhen')).toBe(true);
+      expect(ndstDiff?.changes.some((c) => c.field === 'attachmentNumber')).toBe(true);
     }
   });
 });

@@ -4,12 +4,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AboutView } from '../AboutView';
 import { ConfirmModal } from '../ConfirmModal';
 import { BackupJsonView } from '../BackupJsonView';
+import { DirectorSupervisionView } from '../DirectorSupervisionView';
 import { ExportSupervisionModal } from '../ExportSupervisionModal';
 import { ProfileView } from '../ProfileView';
+import { TemplatePickerModal } from '../TemplatePickerModal';
+import { TemplateTextareaField } from '../forms/FormPrimitives';
 import { ZbiorczeEfektyForm } from '../forms/ZbiorczeEfektyForm';
 import { createDocumentByType, createInitialAppState } from '../../utils/documentFactory';
 import { MAX_ZIP_ENTRY_BYTES } from '../../utils/importLimits';
 import { buildFullBackupPayload } from '../../utils/storage';
+import {
+  aggregateClassCollectiveReports,
+  buildSupervisionPackagePayload,
+} from '../../utils/supervision';
 
 describe('UI flows: ConfirmModal & BackupJsonView', () => {
   afterEach(() => {
@@ -348,5 +355,183 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
     expect(checkboxLabels[1]).toContain('Matematyka · kl. IV A');
     expect(checkboxLabels[2]).toContain('Matematyka · kl. 10A');
     expect(checkboxLabels[3]).toContain('Pedagog szkolny · Semestr II');
+  });
+
+  it('TemplatePickerModal zachowuje frazę szukania po usunięciu szablonu i zamyka się klawiszem Escape', () => {
+    const onClose = vi.fn();
+    const onDelete = vi.fn();
+    const initialTemplates = [
+      {
+        id: 't1',
+        title: 'Wycieczka do muzeum',
+        category: 'sciezka_konkursy_wyjazdy' as const,
+        content: 'Wyjście do muzeum historii.',
+        createdAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        id: 't2',
+        title: 'Wycieczka do kina',
+        category: 'sciezka_konkursy_wyjazdy' as const,
+        content: 'Seans filmowy.',
+        createdAt: '2026-12-01T11:00:00.000Z',
+      },
+    ];
+
+    const { rerender } = render(
+      <TemplatePickerModal
+        isOpen={true}
+        fieldLabel="Wyjazdy edukacyjne"
+        suggestedCategory="sciezka_konkursy_wyjazdy"
+        customTemplates={initialTemplates}
+        onClose={onClose}
+        onInsert={vi.fn()}
+        onAddTemplate={vi.fn()}
+        onDeleteTemplate={onDelete}
+      />
+    );
+
+    const searchInput = screen.getByPlaceholderText(
+      /Szukaj po nazwie lub treści szablonu/i
+    ) as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: 'Wycieczka' } });
+    expect(searchInput.value).toBe('Wycieczka');
+
+    const deleteButtons = screen.getAllByRole('button', { name: /^Usuń szablon /i });
+    fireEvent.click(deleteButtons[0]!);
+    expect(onDelete).toHaveBeenCalledWith('t1');
+
+    rerender(
+      <TemplatePickerModal
+        isOpen={true}
+        fieldLabel="Wyjazdy edukacyjne"
+        suggestedCategory="sciezka_konkursy_wyjazdy"
+        customTemplates={[initialTemplates[1]!]}
+        onClose={onClose}
+        onInsert={vi.fn()}
+        onAddTemplate={vi.fn()}
+        onDeleteTemplate={onDelete}
+      />
+    );
+
+    const updatedSearchInput = screen.getByPlaceholderText(
+      /Szukaj po nazwie lub treści szablonu/i
+    ) as HTMLInputElement;
+    expect(updatedSearchInput.value).toBe('Wycieczka');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('DirectorSupervisionView prezentuje pełne dane wychowawcy i przedmiotów oraz poprawny format procentu NKL', () => {
+    const base = createInitialAppState();
+    base.profile.senderId = 'dir-test-1';
+    base.profile.fullName = 'mgr Janina Kowalczyk';
+    base.profile.schoolYear = '2026/2027';
+
+    const efekty = createDocumentByType('efekty_nauczania', base.profile);
+    const karta = createDocumentByType('karta_informacyjna', base.profile);
+    const nkl = createDocumentByType('uzasadnienie_nieklasyfikowania', base.profile);
+    if (
+      efekty.type !== 'efekty_nauczania' ||
+      karta.type !== 'karta_informacyjna' ||
+      nkl.type !== 'uzasadnienie_nieklasyfikowania'
+    ) {
+      throw new Error('Nieoczekiwany typ dokumentu');
+    }
+
+    efekty.className = '5A';
+    efekty.subject = 'Biologia';
+    efekty.individualPathNotApplicable = false;
+    efekty.individualPathSummary = 'Indywidualne wsparcie z biologii';
+    efekty.competitionsNone = false;
+    efekty.competitionsDetails = 'Olimpiada przyrodnicza';
+    efekty.educationalTrips = 'Wyjazd do ogrodu botanicznego';
+    efekty.preventiveProgram = 'Warsztaty ekologiczne';
+
+    karta.homeroomClass = '5A';
+    karta.didacticBaseEnrichment = 'Nowe mikroskopy w pracowni';
+    karta.directorTasks = [
+      { id: 'dt1', taskType: 'Ewaluacja', results: 'Raport złożony', conclusions: '' },
+    ];
+    karta.teacherInitiativeTasks = [
+      { id: 'ti1', taskType: 'Koło naukowe', results: '12 uczniów', conclusions: '' },
+    ];
+
+    nkl.className = '5A';
+    nkl.studentName = 'Marek N.';
+    nkl.absencePercent = '62%';
+
+    const payload = buildSupervisionPackagePayload(base.profile, [efekty, karta, nkl], {
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'all',
+    });
+    const pkg = {
+      id: payload.packageId,
+      teacherKey: payload.teacherKey,
+      teacherName: base.profile.fullName,
+      schoolName: base.profile.schoolName,
+      homeroomClass: '5A',
+      exportedAt: payload.exportedAt,
+      importedAt: payload.exportedAt,
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'all' as const,
+      teacherProfileSnapshot: payload.teacherProfileSnapshot,
+      documents: payload.documents,
+    };
+
+    const reports = aggregateClassCollectiveReports([pkg], {}, {
+      schoolYear: '2026/2027',
+      semester: 'all',
+    });
+
+    render(
+      <DirectorSupervisionView
+        packages={[pkg]}
+        reports={reports}
+        availableYears={['2026/2027']}
+        yearFilter="2026/2027"
+        semesterFilter="all"
+        selectedClassName="5A"
+        selectedPrintClasses={[]}
+        importFeedback={null}
+        onChangeYearFilter={vi.fn()}
+        onChangeSemesterFilter={vi.fn()}
+        onSelectClass={vi.fn()}
+        onTogglePrintClass={vi.fn()}
+        onToggleSelectAllClasses={vi.fn()}
+        onClearPrintClasses={vi.fn()}
+        onImportFiles={vi.fn()}
+        onUpdateClassNotes={vi.fn()}
+        onRequestDeletePackage={vi.fn()}
+        onDownloadClassPdf={vi.fn()}
+        onPrintClass={vi.fn()}
+        onGenerateBatchPdf={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Nieobecność:\s*62%/)).toBeTruthy();
+    expect(screen.queryByText(/62%%/)).toBeNull();
+    expect(screen.getByText(/Nowe mikroskopy w pracowni/)).toBeTruthy();
+    expect(screen.getByText(/Ewaluacja — Raport złożony/)).toBeTruthy();
+    expect(screen.getByText(/Koło naukowe — 12 uczniów/)).toBeTruthy();
+    expect(screen.getByText(/Indywidualne wsparcie z biologii/)).toBeTruthy();
+    expect(screen.getByText(/Olimpiada przyrodnicza/)).toBeTruthy();
+    expect(screen.getByText(/Wyjazd do ogrodu botanicznego/)).toBeTruthy();
+    expect(screen.getByText(/Warsztaty ekologiczne/)).toBeTruthy();
+  });
+
+  it('FormPrimitives wiąże etykiety pól tekstowych z elementem textarea przez htmlFor/id', () => {
+    render(
+      <TemplateTextareaField
+        label="Uwagi o realizacji programu"
+        value="Przykładowy wpis"
+        onChange={vi.fn()}
+        category="podstawa_programowa"
+      />
+    );
+
+    const textarea = screen.getByLabelText('Uwagi o realizacji programu') as HTMLTextAreaElement;
+    expect(textarea.tagName).toBe('TEXTAREA');
+    expect(textarea.value).toBe('Przykładowy wpis');
   });
 });

@@ -315,10 +315,13 @@ export async function exportElementsToPdf(
       const maxScaleByH = MAX_CANVAS_DIMENSION_PX / safeH;
       const maxScaleByArea = Math.sqrt(MAX_CANVAS_AREA_PX / (safeW * safeH));
       const bounded = Math.min(2, maxScaleByW, maxScaleByH, maxScaleByArea);
-      if (!Number.isFinite(bounded) || bounded <= 1) {
+      if (!Number.isFinite(bounded) || bounded <= 0) {
         return 1;
       }
-      return Math.max(1, Math.floor(bounded * 100) / 100);
+      if (bounded < 1) {
+        return Math.max(0.25, Math.floor(bounded * 100) / 100);
+      }
+      return Math.floor(bounded * 100) / 100;
     };
 
     for (let sheetIndex = 0; sheetIndex < clones.length; sheetIndex += 1) {

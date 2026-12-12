@@ -18,6 +18,7 @@ import {
   TeacherSupervisionPackage,
 } from '../types/reports';
 import { ClassCollectiveReport, resolvePackageTeacherName } from '../utils/supervision';
+import { formatPercentLabel } from '../utils/documentFactory';
 import { PdfExportProgress } from '../utils/pdfExport';
 import { PdfProgressBar } from './PdfProgressBar';
 import { ClassCollectivePrintSheet } from './print/ClassCollectivePrintSheet';
@@ -120,6 +121,62 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
     if (previewScope === 'batch') return batchReports;
     return activeReport ? [activeReport] : [];
   }, [previewScope, batchReports, activeReport]);
+
+  const activeIndividualPaths = useMemo(
+    () =>
+      activeReport
+        ? activeReport.subjectRows
+            .filter((r) => r.individualPathSummary)
+            .map((r) => ({
+              key: r.docId,
+              label: `${r.subject} (${r.teacherName}, Sem. ${r.semester})`,
+              text: r.individualPathSummary,
+            }))
+        : [],
+    [activeReport]
+  );
+
+  const activeCompetitions = useMemo(
+    () =>
+      activeReport
+        ? activeReport.subjectRows
+            .filter((r) => r.competitionsDetails)
+            .map((r) => ({
+              key: r.docId,
+              label: `${r.subject} (${r.teacherName}, Sem. ${r.semester})`,
+              text: r.competitionsDetails,
+            }))
+        : [],
+    [activeReport]
+  );
+
+  const activeTrips = useMemo(
+    () =>
+      activeReport
+        ? activeReport.subjectRows
+            .filter((r) => r.educationalTrips)
+            .map((r) => ({
+              key: r.docId,
+              label: `${r.subject} (${r.teacherName}, Sem. ${r.semester})`,
+              text: r.educationalTrips,
+            }))
+        : [],
+    [activeReport]
+  );
+
+  const activePreventivePrograms = useMemo(
+    () =>
+      activeReport
+        ? activeReport.subjectRows
+            .filter((r) => r.preventiveProgram)
+            .map((r) => ({
+              key: r.docId,
+              label: `${r.subject} (${r.teacherName}, Sem. ${r.semester})`,
+              text: r.preventiveProgram,
+            }))
+        : [],
+    [activeReport]
+  );
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -770,7 +827,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                                 NKL · {entry.studentName} · {entry.subject}
                               </span>
                               <span className="font-mono-tabular text-slate-600">
-                                Nieobecność: {entry.absencePercent || '—'}%
+                                Nieobecność: {formatPercentLabel(entry.absencePercent)}
                                 {entry.attachmentNumber ? ` · Zał. nr ${entry.attachmentNumber}` : ''}
                               </span>
                             </div>
@@ -836,14 +893,104 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                                   {h.tripsOrganization}
                                 </p>
                               )}
+                              {h.didacticBaseEnrichment && (
+                                <p>
+                                  <strong className="text-slate-800">
+                                    Wzbogacenie bazy dydaktycznej:
+                                  </strong>{' '}
+                                  {h.didacticBaseEnrichment}
+                                </p>
+                              )}
                               {h.statutoryActivities && (
                                 <p>
                                   <strong className="text-slate-800">Działania statutowe:</strong>{' '}
                                   {h.statutoryActivities}
                                 </p>
                               )}
+                              {h.directorTasksSummary.length > 0 && (
+                                <p>
+                                  <strong className="text-slate-800">
+                                    Zadania zlecone przez dyrektora:
+                                  </strong>{' '}
+                                  {h.directorTasksSummary.join('; ')}
+                                </p>
+                              )}
+                              {h.teacherInitiativeSummary.length > 0 && (
+                                <p>
+                                  <strong className="text-slate-800">Inicjatywy własne:</strong>{' '}
+                                  {h.teacherInitiativeSummary.join('; ')}
+                                </p>
+                              )}
                             </div>
                           ))}
+                        </div>
+                      )}
+
+                      {(activeIndividualPaths.length > 0 ||
+                        activeCompetitions.length > 0 ||
+                        activeTrips.length > 0 ||
+                        activePreventivePrograms.length > 0) && (
+                        <div className="border-t border-slate-200 pt-3 space-y-2.5 text-xs text-slate-700">
+                          {activeIndividualPaths.length > 0 && (
+                            <div>
+                              <p className="font-semibold text-slate-800">
+                                Zindywidualizowane ścieżki kształcenia:
+                              </p>
+                              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                                {activeIndividualPaths.map((item) => (
+                                  <li key={item.key}>
+                                    <span className="font-medium text-slate-900">{item.label}:</span>{' '}
+                                    {item.text}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {activeCompetitions.length > 0 && (
+                            <div>
+                              <p className="font-semibold text-slate-800">
+                                Udział w konkursach i sukcesy:
+                              </p>
+                              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                                {activeCompetitions.map((item) => (
+                                  <li key={item.key}>
+                                    <span className="font-medium text-slate-900">{item.label}:</span>{' '}
+                                    {item.text}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {activeTrips.length > 0 && (
+                            <div>
+                              <p className="font-semibold text-slate-800">
+                                Wyjazdy edukacyjne z przedmiotów:
+                              </p>
+                              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                                {activeTrips.map((item) => (
+                                  <li key={item.key}>
+                                    <span className="font-medium text-slate-900">{item.label}:</span>{' '}
+                                    {item.text}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {activePreventivePrograms.length > 0 && (
+                            <div>
+                              <p className="font-semibold text-slate-800">
+                                Program wychowawczo-profilaktyczny:
+                              </p>
+                              <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                                {activePreventivePrograms.map((item) => (
+                                  <li key={item.key}>
+                                    <span className="font-medium text-slate-900">{item.label}:</span>{' '}
+                                    {item.text}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                         </div>
                       )}
                     </section>

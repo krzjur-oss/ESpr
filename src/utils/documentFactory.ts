@@ -17,13 +17,22 @@ import {
   ZbiorczeEfektyDoc,
   ZbiorczeRow,
 } from '../types/reports';
-import { compareClassNames, sortClassNames } from './classSorting';
+import { compareClassNames, parseClassSortKey, sortClassNames } from './classSorting';
 
 export function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
   return `doc_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function stripTrailingPercent(raw: string): string {
+  return raw.trim().replace(/\s*%+$/g, '').trim();
+}
+
+export function formatPercentLabel(raw: string, emptyFallback = '—'): string {
+  const cleaned = stripTrailingPercent(raw);
+  return cleaned ? `${cleaned}%` : emptyFallback;
 }
 
 export function getTodayPolishDate(): string {
@@ -54,6 +63,10 @@ const ROMAN_GRADES: Record<string, number> = {
   vi: 6,
   vii: 7,
   viii: 8,
+  ix: 9,
+  x: 10,
+  xi: 11,
+  xii: 12,
 };
 
 function normalizeClassToken(raw: string): string {
@@ -64,19 +77,8 @@ function normalizeClassToken(raw: string): string {
     .replace(/\s+/g, '');
 }
 
-function extractGradeNumber(token: string): number | null {
-  const cleaned = normalizeClassToken(token);
-  if (!cleaned) return null;
-  const digitMatch = cleaned.match(/^(\d{1,2})/);
-  if (digitMatch) {
-    return Number(digitMatch[1]);
-  }
-  const romanMatch = cleaned.match(/^(viii|vii|vi|iv|v|iii|ii|i)(?=[a-z]|$)/);
-  const romanKey = romanMatch?.[1];
-  if (romanKey && romanKey in ROMAN_GRADES) {
-    return ROMAN_GRADES[romanKey] ?? null;
-  }
-  return null;
+function extractGradeNumber(rawClass: string): number | null {
+  return parseClassSortKey(rawClass).grade;
 }
 
 function parseRangeBound(raw: string): number | null {
@@ -101,7 +103,7 @@ export function scoreClassScopeMatch(scope: string, className: string): number {
     return -1;
   }
 
-  const grade = extractGradeNumber(normClass);
+  const grade = extractGradeNumber(className);
   const segments = trimmedScope
     .split(/[,;]+/)
     .map((s) => s.trim())
@@ -560,19 +562,163 @@ export function duplicateDocument(doc: ReportDocument): ReportDocument {
   return clone;
 }
 
+function buildNklTitle(doc: {
+  classificationPeriod: ClassificationPeriod;
+  studentName: string;
+  subject: string;
+  className: string;
+}): string {
+  const periodLabel = doc.classificationPeriod === 'roczne' ? 'roczne' : 'I półrocze';
+  const student = doc.studentName.trim();
+  const subj = doc.subject.trim();
+  const cls = doc.className.trim();
+  const detail = student
+    ? `${student}${cls ? ` (${cls})` : ''}`
+    : [subj || 'Przedmiot', cls ? `kl. ${cls}` : ''].filter(Boolean).join(' · ');
+  return `Uzasadnienie NKL (${periodLabel}) · ${detail}`;
+}
+
+function buildNdstTitle(doc: {
+  classificationPeriod: ClassificationPeriod;
+  studentName: string;
+  subject: string;
+  className: string;
+}): string {
+  const periodLabel = doc.classificationPeriod === 'roczne' ? 'roczna' : 'I półrocze';
+  const student = doc.studentName.trim();
+  const subj = doc.subject.trim();
+  const cls = doc.className.trim();
+  const detail = student
+    ? `${student}${cls ? ` (${cls})` : ''}`
+    : [subj || 'Przedmiot', cls ? `kl. ${cls}` : ''].filter(Boolean).join(' · ');
+  return `Uzasadnienie NDST (${periodLabel}) · ${detail}`;
+}
+
 export function clearDocumentFields(doc: ReportDocument, profile: TeacherProfile): ReportDocument {
-  const fresh = createDocumentByType(doc.type, profile, {
-    specialistRole: doc.type === 'podsumowanie_specjalisty' ? doc.role : undefined,
-    coordinatorMode: doc.type === 'zbiorcze_efekty' ? doc.mode : undefined,
-    classificationPeriod:
-      doc.type === 'uzasadnienie_nieklasyfikowania' || doc.type === 'uzasadnienie_ndst'
-        ? doc.classificationPeriod
-        : undefined,
-    schoolYear: doc.schoolYear,
-  });
-  fresh.id = doc.id;
-  fresh.createdAt = doc.createdAt;
-  return fresh;
+  const now = new Date().toISOString();
+
+  switch (doc.type) {
+    case 'efekty_nauczania':
+      return {
+        ...doc,
+        updatedAt: now,
+        isLocked: false,
+        curriculumStatus: 'na_biezaco',
+        curriculumScope: '',
+        curriculumNotes: '',
+        failingGradesCount: '0',
+        excellentGradesCount: '0',
+        gradesNotes: '',
+        individualPathNotApplicable: true,
+        individualPathSummary: '',
+        competitionsNone: false,
+        competitionsDetails: '',
+        educationalTrips: '',
+        preventiveProgram: '',
+        previousConclusionsStatus: '',
+        futureConclusions: '',
+      };
+
+    case 'zbiorcze_efekty':
+      return {
+        ...doc,
+        updatedAt: now,
+        isLocked: false,
+        rows: [
+          {
+            id: createId(),
+            className: doc.rows[0]?.className || profile.classesList[0] || '',
+            teacherName: doc.coordinatorName || profile.fullName,
+            curriculumStatus: 'na_biezaco',
+            curriculumDetails: '',
+            failingCount: '0',
+            excellentCount: '0',
+            notes: '',
+          },
+        ],
+        earlyEdWeakAreas: '',
+        earlyEdStrongAreas: '',
+        achievements: '',
+        educationalTrips: '',
+        preventiveProgram: '',
+        previousConclusionsStatus: '',
+        futureConclusions: '',
+      };
+
+    case 'karta_informacyjna':
+      return {
+        ...doc,
+        updatedAt: now,
+        isLocked: false,
+        totalHours: '',
+        subjectHours:
+          doc.subjectHours.length > 0
+            ? doc.subjectHours.map((item) => ({
+                id: item.id || createId(),
+                subject: item.subject,
+                hours: '',
+              }))
+            : [{ id: createId(), subject: '', hours: '' }],
+        qualificationsStudies: '',
+        qualificationsWorkshops: '',
+        qualificationsMethodical: '',
+        studentAchievements: '',
+        tripsOrganization: '',
+        didacticBaseEnrichment: '',
+        statutoryActivities: '',
+        directorTasks: [{ id: createId(), taskType: '', results: '', conclusions: '' }],
+        teacherInitiativeTasks: [{ id: createId(), taskType: '', results: '', conclusions: '' }],
+      };
+
+    case 'podsumowanie_specjalisty':
+      return {
+        ...doc,
+        updatedAt: now,
+        isLocked: false,
+        plannedTasks: '',
+        tasksRealization: '',
+        effects: '',
+        conclusions: '',
+        preventiveProgram: '',
+        previousConclusionsStatus: '',
+        futureConclusions: '',
+      };
+
+    case 'uzasadnienie_nieklasyfikowania':
+      return {
+        ...doc,
+        updatedAt: now,
+        isLocked: false,
+        attachmentNumber: '',
+        absencePercent: '',
+        additionalJustification: '',
+      };
+
+    case 'uzasadnienie_ndst':
+      return {
+        ...doc,
+        updatedAt: now,
+        isLocked: false,
+        attachmentNumber: '',
+        curriculumGaps: '',
+        observations: [],
+        teacherActions: [],
+        improvementScheduleWhen: '',
+        improvementScheduleForm: '',
+        additionalTasksExamples: '',
+        additionalTasksCompleted: '',
+        remedialClassesWhat: '',
+        remedialClassesAttended: '',
+        remedialClassesNotAttendedReason: '',
+        parentsNotifiedDate: '',
+        parentsInstructedDate: '',
+        pedagogueNotifiedDate: '',
+        otherTeacherActionsText: '',
+        parentsCooperation: '',
+        nextSemesterActions: [],
+        nextSemesterOtherText: '',
+      };
+  }
 }
 
 export function cloneDocumentsForNewSchoolYear(
@@ -614,6 +760,7 @@ export function cloneDocumentsForNewSchoolYear(
         clone.failingGradesCount = '0';
         clone.excellentGradesCount = '0';
         clone.gradesNotes = '';
+        clone.individualPathNotApplicable = true;
         clone.individualPathSummary = '';
         clone.competitionsNone = false;
         clone.competitionsDetails = '';
@@ -693,16 +840,23 @@ export function cloneDocumentsForNewSchoolYear(
     }
 
     if (clone.type === 'uzasadnienie_nieklasyfikowania') {
+      const nextPeriod: ClassificationPeriod =
+        options.targetSemester === 'II' ? 'roczne' : 'srodroczne';
+      clone.classificationPeriod = nextPeriod;
       if (options.mode === 'clean_base') {
         clone.attachmentNumber = '';
         clone.studentName = '';
         clone.absencePercent = '';
         clone.additionalJustification = '';
       }
+      clone.title = buildNklTitle(clone);
       return clone;
     }
 
     // uzasadnienie_ndst
+    const nextPeriod: ClassificationPeriod =
+      options.targetSemester === 'II' ? 'roczne' : 'srodroczne';
+    clone.classificationPeriod = nextPeriod;
     if (options.mode === 'clean_base') {
       clone.attachmentNumber = '';
       clone.studentName = '';
@@ -724,6 +878,7 @@ export function cloneDocumentsForNewSchoolYear(
       clone.nextSemesterActions = [];
       clone.nextSemesterOtherText = '';
     }
+    clone.title = buildNdstTitle(clone);
     return clone;
   });
 }

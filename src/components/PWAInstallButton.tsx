@@ -1,10 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useEffect(() => {
+    if (!showIOSGuide) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowIOSGuide(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showIOSGuide]);
 
   if (isInstalled) {
     return null;
@@ -37,10 +49,15 @@ export const PWAInstallButton: React.FC = () => {
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ios-install-guide-title"
+          >
             <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
               <div className="flex items-start justify-between gap-4">
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 id="ios-install-guide-title" className="text-base font-semibold text-slate-900">
                   Instalacja na iPhone / iPad
                 </h3>
                 <button

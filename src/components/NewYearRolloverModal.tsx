@@ -70,6 +70,18 @@ export const NewYearRolloverModal: React.FC<NewYearRolloverModalProps> = ({
     setSelectedIds(docsInSourceYear.map((d) => d.id));
   }, [docsInSourceYear]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const toggleId = (id: string) => {

@@ -36,6 +36,18 @@ export const SupervisionDiffModal: React.FC<SupervisionDiffModalProps> = ({
     setDecisions(initial);
   }, [diff]);
 
+  useEffect(() => {
+    if (!diff) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onSkip();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [diff, onSkip]);
+
   if (!diff) return null;
 
   const teacherName = resolvePackageTeacherName(diff.incomingPackage);

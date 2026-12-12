@@ -45,7 +45,29 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
     setShowAddForm(false);
     setNewTitle('');
     setNewContent('');
-  }, [isOpen, suggestedCategory, customTemplates.length]);
+    // Reset only when modal opens or suggestedCategory changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, suggestedCategory]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const validIds = new Set(customTemplates.map((t) => t.id));
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [isOpen, customTemplates]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   const filteredTemplates = useMemo(() => {
     const q = search.trim().toLowerCase();

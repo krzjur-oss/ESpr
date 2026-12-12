@@ -6,6 +6,7 @@ import {
   SemesterType,
   TeacherProfile,
   TeacherSupervisionPackage,
+  ZbiorczeRow,
 } from '../types/reports';
 import { sortClassNames } from './classSorting';
 import { createId } from './documentFactory';
@@ -356,7 +357,7 @@ function semanticDocSignature(doc: ReportDocument): string {
     case 'uzasadnienie_ndst':
       return `ndst::${doc.schoolYear.trim()}::${doc.classificationPeriod}::${normalizeClassKey(doc.className)}::${doc.subject.trim().toLowerCase()}::${doc.studentName.trim().toLowerCase()}`;
     case 'podsumowanie_specjalisty':
-      return `spec::${doc.schoolYear.trim()}::${doc.semester}::${doc.role}`;
+      return `spec::${doc.schoolYear.trim()}::${doc.semester}::${doc.role}::${doc.studentInfo.trim().toLowerCase()}`;
     case 'zbiorcze_efekty':
       return `zbiorcze::${doc.schoolYear.trim()}::${doc.semester}::${doc.mode}::${doc.subjectOrStage.trim().toLowerCase()}`;
   }
@@ -460,6 +461,7 @@ function compareDocumentFields(prev: ReportDocument, next: ReportDocument): Fiel
       prev.classificationPeriod === 'roczne' ? 'Roczne' : 'I półrocze',
       next.classificationPeriod === 'roczne' ? 'Roczne' : 'I półrocze'
     );
+    pushIfChanged('attachmentNumber', 'Numer załącznika', prev.attachmentNumber, next.attachmentNumber);
     pushIfChanged('studentName', 'Uczeń', prev.studentName, next.studentName);
     pushIfChanged('className', 'Klasa', prev.className, next.className);
     pushIfChanged('subject', 'Przedmiot', prev.subject, next.subject);
@@ -472,25 +474,62 @@ function compareDocumentFields(prev: ReportDocument, next: ReportDocument): Fiel
       prev.classificationPeriod === 'roczne' ? 'Roczne' : 'I półrocze',
       next.classificationPeriod === 'roczne' ? 'Roczne' : 'I półrocze'
     );
+    pushIfChanged('attachmentNumber', 'Numer załącznika', prev.attachmentNumber, next.attachmentNumber);
     pushIfChanged('studentName', 'Uczeń', prev.studentName, next.studentName);
     pushIfChanged('className', 'Klasa', prev.className, next.className);
     pushIfChanged('subject', 'Przedmiot', prev.subject, next.subject);
+    pushIfChanged('educationStage', 'Etap edukacyjny', prev.educationStage, next.educationStage);
     pushIfChanged('curriculumGaps', 'Braki programowe', prev.curriculumGaps, next.curriculumGaps);
     pushIfChanged('observations', 'Zaznaczone obserwacje', prev.observations.join(', '), next.observations.join(', '));
     pushIfChanged('teacherActions', 'Działania nauczyciela', prev.teacherActions.join(', '), next.teacherActions.join(', '));
+    pushIfChanged('improvementScheduleWhen', 'Termin poprawy', prev.improvementScheduleWhen, next.improvementScheduleWhen);
+    pushIfChanged('improvementScheduleForm', 'Forma poprawy', prev.improvementScheduleForm, next.improvementScheduleForm);
+    pushIfChanged('additionalTasksExamples', 'Dodatkowe zadania (przykłady)', prev.additionalTasksExamples, next.additionalTasksExamples);
+    pushIfChanged('additionalTasksCompleted', 'Wykonanie dodatkowych zadań', prev.additionalTasksCompleted, next.additionalTasksCompleted);
+    pushIfChanged('remedialClassesWhat', 'Zajęcia dodatkowe (jakie)', prev.remedialClassesWhat, next.remedialClassesWhat);
+    pushIfChanged('remedialClassesAttended', 'Uczęszczanie na zajęcia dodatkowe', prev.remedialClassesAttended, next.remedialClassesAttended);
+    pushIfChanged('remedialClassesNotAttendedReason', 'Powód nieuczęszczania na zajęcia', prev.remedialClassesNotAttendedReason, next.remedialClassesNotAttendedReason);
+    pushIfChanged('parentsNotifiedDate', 'Data powiadomienia rodziców', prev.parentsNotifiedDate, next.parentsNotifiedDate);
+    pushIfChanged('parentsInstructedDate', 'Data poinstruowania rodziców', prev.parentsInstructedDate, next.parentsInstructedDate);
+    pushIfChanged('pedagogueNotifiedDate', 'Data powiadomienia pedagoga', prev.pedagogueNotifiedDate, next.pedagogueNotifiedDate);
+    pushIfChanged('otherTeacherActionsText', 'Inne działania nauczyciela', prev.otherTeacherActionsText, next.otherTeacherActionsText);
     pushIfChanged('parentsCooperation', 'Współpraca z rodzicami', prev.parentsCooperation, next.parentsCooperation);
     pushIfChanged('nextSemesterActions', 'Działania na kolejny okres', prev.nextSemesterActions.join(', '), next.nextSemesterActions.join(', '));
+    pushIfChanged('nextSemesterOtherText', 'Inne działania na kolejny okres', prev.nextSemesterOtherText, next.nextSemesterOtherText);
   } else if (prev.type === 'podsumowanie_specjalisty' && next.type === 'podsumowanie_specjalisty') {
     pushIfChanged('role', 'Stanowisko', SPECIALIST_ROLE_LABELS[prev.role], SPECIALIST_ROLE_LABELS[next.role]);
     pushIfChanged('semester', 'Semestr', prev.semester, next.semester);
+    pushIfChanged('studentInfo', 'Uczeń / klasa / zakres', prev.studentInfo, next.studentInfo);
     pushIfChanged('plannedTasks', 'Zaplanowane zadania', prev.plannedTasks, next.plannedTasks);
     pushIfChanged('tasksRealization', 'Realizacja zadań', prev.tasksRealization, next.tasksRealization);
     pushIfChanged('effects', 'Efekty pracy', prev.effects, next.effects);
     pushIfChanged('conclusions', 'Wnioski', prev.conclusions, next.conclusions);
+    pushIfChanged('preventiveProgram', 'Program wychowawczo-profilaktyczny', prev.preventiveProgram, next.preventiveProgram);
+    pushIfChanged('previousConclusionsStatus', 'Wnioski z ubiegłego roku', prev.previousConclusionsStatus, next.previousConclusionsStatus);
+    pushIfChanged('futureConclusions', 'Wnioski do dalszej pracy', prev.futureConclusions, next.futureConclusions);
   } else if (prev.type === 'zbiorcze_efekty' && next.type === 'zbiorcze_efekty') {
+    const formatRows = (rows: ZbiorczeRow[]) =>
+      rows
+        .map(
+          (r) =>
+            `${r.className || '—'} (${r.teacherName || '—'}): ${CURRICULUM_STATUS_LABELS[r.curriculumStatus]}, ndst: ${r.failingCount || '0'}, cel: ${r.excellentCount || '0'}${r.curriculumDetails ? `, ${r.curriculumDetails}` : ''}${r.notes ? `, uwagi: ${r.notes}` : ''}`
+        )
+        .join('; ');
+    pushIfChanged(
+      'mode',
+      'Tryb sprawozdania',
+      prev.mode === 'wczesnoszkolna' ? 'Edukacja wczesnoszkolna' : 'Zespół przedmiotowy',
+      next.mode === 'wczesnoszkolna' ? 'Edukacja wczesnoszkolna' : 'Zespół przedmiotowy'
+    );
     pushIfChanged('subjectOrStage', 'Przedmiot / etap', prev.subjectOrStage, next.subjectOrStage);
     pushIfChanged('semester', 'Semestr', prev.semester, next.semester);
-    pushIfChanged('rows', 'Liczba wierszy klas', String(prev.rows.length), String(next.rows.length));
+    pushIfChanged('rows', 'Zestawienie klas w tabeli', formatRows(prev.rows), formatRows(next.rows));
+    pushIfChanged('earlyEdStrongAreas', 'Mocne strony (klasy I–III)', prev.earlyEdStrongAreas, next.earlyEdStrongAreas);
+    pushIfChanged('earlyEdWeakAreas', 'Obszary do poprawy (klasy I–III)', prev.earlyEdWeakAreas, next.earlyEdWeakAreas);
+    pushIfChanged('achievements', 'Osiągnięcia uczniów', prev.achievements, next.achievements);
+    pushIfChanged('educationalTrips', 'Wycieczki i wyjścia', prev.educationalTrips, next.educationalTrips);
+    pushIfChanged('preventiveProgram', 'Program wychowawczo-profilaktyczny', prev.preventiveProgram, next.preventiveProgram);
+    pushIfChanged('previousConclusionsStatus', 'Wnioski z ubiegłego roku', prev.previousConclusionsStatus, next.previousConclusionsStatus);
     pushIfChanged('futureConclusions', 'Wnioski do dalszej pracy', prev.futureConclusions, next.futureConclusions);
   }
 
@@ -648,6 +687,56 @@ function matchesYearFilter(docYear: string, schoolYearFilter: string): boolean {
   return trimmedDocYear === schoolYearFilter;
 }
 
+export function inferKartaInformacyjnaSemester(period: string): SemesterType | null {
+  const norm = period.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!norm) return null;
+  if (/cały rok|całoroczn/.test(norm)) return null;
+
+  const dateMatches = Array.from(norm.matchAll(/(\d{1,2})[./-](\d{1,2})[./-]\d{2,4}/g));
+  const firstMatch = dateMatches[0];
+  const lastMatch = dateMatches[dateMatches.length - 1];
+  if (dateMatches.length >= 2 && firstMatch && lastMatch) {
+    const startDay = Number(firstMatch[1]);
+    const startMonth = Number(firstMatch[2]);
+    const endDay = Number(lastMatch[1]);
+    const endMonth = Number(lastMatch[2]);
+
+    if (startMonth >= 9 && endMonth >= 5 && endMonth <= 8) {
+      return null;
+    }
+    if (
+      (startMonth >= 9 && (endMonth >= 9 || endMonth === 1 || (endMonth === 2 && endDay <= 15))) ||
+      (startMonth === 1 && endMonth === 1)
+    ) {
+      return 'I';
+    }
+    if (
+      ((startMonth === 2 || startMonth === 3) || (startMonth === 1 && startDay >= 20)) &&
+      endMonth >= 5 &&
+      endMonth <= 8
+    ) {
+      return 'II';
+    }
+  }
+
+  if (
+    /(?:^|[\s,(/-])(?:ii|2)(?:\s*(?:semestr|półrocz\w*|okres))|(?:semestr|półrocz\w*)\s*(?:ii|2)(?:$|[\s),/-])|drug(?:i|im|ie)\s+(?:semestr|półrocz\w*)|klasyfikacj\w*\s+roczn/i.test(
+      norm
+    )
+  ) {
+    return 'II';
+  }
+  if (
+    /(?:^|[\s,(/-])(?:i|1)(?:\s*(?:semestr|półrocz\w*|okres))|(?:semestr|półrocz\w*)\s*(?:i|1)(?:$|[\s),/-])|pierwsz(?:y|ym|e)\s+(?:semestr|półrocz\w*)|śródrocz/i.test(
+      norm
+    )
+  ) {
+    return 'I';
+  }
+
+  return null;
+}
+
 function matchesSemesterFilterForDoc(
   doc: ReportDocument,
   semesterFilter: 'all' | SemesterType
@@ -659,7 +748,10 @@ function matchesSemesterFilterForDoc(
       ? doc.classificationPeriod === 'srodroczne'
       : doc.classificationPeriod === 'roczne';
   }
-  if (doc.type === 'karta_informacyjna') return true;
+  if (doc.type === 'karta_informacyjna') {
+    const inferred = inferKartaInformacyjnaSemester(doc.period);
+    return inferred === null ? true : inferred === semesterFilter;
+  }
   return true;
 }
 

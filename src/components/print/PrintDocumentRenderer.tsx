@@ -16,6 +16,7 @@ import {
   ZbiorczeEfektyDoc,
 } from '../../types/reports';
 import { compareClassNames } from '../../utils/classSorting';
+import { stripTrailingPercent } from '../../utils/documentFactory';
 
 interface PrintDocumentRendererProps {
   doc: ReportDocument;
@@ -637,7 +638,7 @@ const UzasadnienieNieklasyfikowaniaPrint: React.FC<{ doc: UzasadnienieNieklasyfi
           W wyniku klasyfikacji {isAnnual ? 'rocznej' : 'śródrocznej'} uczeń/uczennica nie uzyskał/a
           podstaw do ustalenia {isAnnual ? 'rocznej' : 'śródrocznej'} oceny klasyfikacyjnej z powodu{' '}
           <span className="font-mono-tabular font-semibold">
-            {doc.absencePercent.trim() || '..........'}
+            {stripTrailingPercent(doc.absencePercent) || '..........'}
           </span>{' '}
           % nieobecności na zajęciach.
         </p>
@@ -802,9 +803,15 @@ const UzasadnienieNdstPrint: React.FC<{ doc: UzasadnienieNdstDoc }> = ({ doc }) 
                   checked={checked}
                   label={`${opt.label}, kiedy? `}
                 >
-                  <DottedFill value={doc.improvementScheduleWhen} minDots="....................." />
+                  <DottedFill
+                    value={checked ? doc.improvementScheduleWhen : ''}
+                    minDots="....................."
+                  />
                   {', w jakiej formie? '}
-                  <DottedFill value={doc.improvementScheduleForm} minDots="................................." />
+                  <DottedFill
+                    value={checked ? doc.improvementScheduleForm : ''}
+                    minDots="................................."
+                  />
                 </PrintCheckbox>
               );
             }
@@ -815,12 +822,21 @@ const UzasadnienieNdstPrint: React.FC<{ doc: UzasadnienieNdstDoc }> = ({ doc }) 
                   checked={checked}
                   label={`${opt.label}, proszę podać przykłady: `}
                 >
-                  <DottedFill value={doc.additionalTasksExamples} minDots="........................................" />
+                  <DottedFill
+                    value={checked ? doc.additionalTasksExamples : ''}
+                    minDots="........................................"
+                  />
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10.5px]">
                     <span>czy uczeń wywiązywał się z zadań?</span>
-                    <PrintChoiceBadge label="TAK" selected={doc.additionalTasksCompleted === 'TAK'} />
+                    <PrintChoiceBadge
+                      label="TAK"
+                      selected={checked && doc.additionalTasksCompleted === 'TAK'}
+                    />
                     <span>/</span>
-                    <PrintChoiceBadge label="NIE" selected={doc.additionalTasksCompleted === 'NIE'} />
+                    <PrintChoiceBadge
+                      label="NIE"
+                      selected={checked && doc.additionalTasksCompleted === 'NIE'}
+                    />
                   </div>
                 </PrintCheckbox>
               );
@@ -831,20 +847,32 @@ const UzasadnienieNdstPrint: React.FC<{ doc: UzasadnienieNdstDoc }> = ({ doc }) 
                   <div className="mt-0.5 space-y-0.5 text-[10.5px]">
                     <div>
                       pozalekcyjne, jakie?{' '}
-                      <DottedFill value={doc.remedialClassesWhat} minDots="..........................................." />
+                      <DottedFill
+                        value={checked ? doc.remedialClassesWhat : ''}
+                        minDots="..........................................."
+                      />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span>czy uczeń uczestniczył w zajęciach?</span>
-                      <PrintChoiceBadge label="TAK" selected={doc.remedialClassesAttended === 'TAK'} />
+                      <PrintChoiceBadge
+                        label="TAK"
+                        selected={checked && doc.remedialClassesAttended === 'TAK'}
+                      />
                       <span>,</span>
-                      <PrintChoiceBadge label="NIE" selected={doc.remedialClassesAttended === 'NIE'} />
+                      <PrintChoiceBadge
+                        label="NIE"
+                        selected={checked && doc.remedialClassesAttended === 'NIE'}
+                      />
                       <span>,</span>
-                      <PrintChoiceBadge label="RZADKO" selected={doc.remedialClassesAttended === 'RZADKO'} />
+                      <PrintChoiceBadge
+                        label="RZADKO"
+                        selected={checked && doc.remedialClassesAttended === 'RZADKO'}
+                      />
                     </div>
                     <div>
                       jeżeli nie, to dlaczego:{' '}
                       <DottedFill
-                        value={doc.remedialClassesNotAttendedReason}
+                        value={checked ? doc.remedialClassesNotAttendedReason : ''}
                         minDots="..............................................."
                       />
                     </div>
@@ -855,21 +883,31 @@ const UzasadnienieNdstPrint: React.FC<{ doc: UzasadnienieNdstDoc }> = ({ doc }) 
             if (opt.key === 'powiadomienie_rodzicow') {
               return (
                 <PrintCheckbox key={opt.key} checked={checked} label={`${opt.label}, kiedy? `}>
-                  <DottedFill value={doc.parentsNotifiedDate} minDots="..............." /> (data)
+                  <DottedFill
+                    value={checked ? doc.parentsNotifiedDate : ''}
+                    minDots="..............."
+                  />{' '}
+                  (data)
                 </PrintCheckbox>
               );
             }
             if (opt.key === 'poinstruowanie_rodzicow') {
               return (
                 <PrintCheckbox key={opt.key} checked={checked} label={`${opt.label}, kiedy? `}>
-                  <DottedFill value={doc.parentsInstructedDate} minDots="..............." />
+                  <DottedFill
+                    value={checked ? doc.parentsInstructedDate : ''}
+                    minDots="..............."
+                  />
                 </PrintCheckbox>
               );
             }
             if (opt.key === 'powiadomienie_pedagoga') {
               return (
                 <PrintCheckbox key={opt.key} checked={checked} label={`${opt.label}, kiedy? `}>
-                  <DottedFill value={doc.pedagogueNotifiedDate} minDots="................................." />
+                  <DottedFill
+                    value={checked ? doc.pedagogueNotifiedDate : ''}
+                    minDots="................................."
+                  />
                 </PrintCheckbox>
               );
             }
@@ -877,7 +915,7 @@ const UzasadnienieNdstPrint: React.FC<{ doc: UzasadnienieNdstDoc }> = ({ doc }) 
               return (
                 <PrintCheckbox key={opt.key} checked={checked} label={`${opt.label}: `}>
                   <DottedFill
-                    value={doc.otherTeacherActionsText}
+                    value={checked ? doc.otherTeacherActionsText : ''}
                     minDots="....................................................................................."
                   />
                 </PrintCheckbox>
@@ -920,7 +958,7 @@ const UzasadnienieNdstPrint: React.FC<{ doc: UzasadnienieNdstDoc }> = ({ doc }) 
               return (
                 <PrintCheckbox key={opt.key} checked={checked} label={`${opt.label}: `}>
                   <DottedFill
-                    value={doc.nextSemesterOtherText}
+                    value={checked ? doc.nextSemesterOtherText : ''}
                     minDots="....................................................................................."
                   />
                 </PrintCheckbox>

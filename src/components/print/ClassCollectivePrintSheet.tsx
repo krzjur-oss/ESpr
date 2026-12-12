@@ -1,5 +1,6 @@
 import React from 'react';
 import { CURRICULUM_STATUS_LABELS } from '../../types/reports';
+import { formatPercentLabel } from '../../utils/documentFactory';
 import { ClassCollectiveReport } from '../../utils/supervision';
 
 interface ClassCollectivePrintSheetProps {
@@ -211,7 +212,7 @@ export const ClassCollectivePrintSheet: React.FC<ClassCollectivePrintSheetProps>
                       <div>
                         Nieobecność:{' '}
                         <strong className="font-mono-tabular">
-                          {entry.absencePercent || '—'}%
+                          {formatPercentLabel(entry.absencePercent)}
                         </strong>
                         {entry.attachmentNumber ? ` · Zał. nr ${entry.attachmentNumber}` : ''}
                       </div>
@@ -274,6 +275,11 @@ export const ClassCollectivePrintSheet: React.FC<ClassCollectivePrintSheetProps>
                   {h.tripsOrganization && (
                     <p>
                       <strong>Organizacja wycieczek:</strong> {h.tripsOrganization}
+                    </p>
+                  )}
+                  {h.didacticBaseEnrichment && (
+                    <p>
+                      <strong>Wzbogacenie bazy dydaktycznej:</strong> {h.didacticBaseEnrichment}
                     </p>
                   )}
                   {h.statutoryActivities && (

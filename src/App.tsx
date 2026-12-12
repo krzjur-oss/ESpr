@@ -962,7 +962,7 @@ export default function App() {
         setConfirmDialog(null);
         return;
       }
-      const cleared = clearDocumentFields(liveDoc, state.profile);
+      const cleared = clearDocumentFields(liveDoc, stateRef.current.profile);
       handleUpdateDocument(cleared);
     } else if (confirmDialog.kind === 'delete_supervision_pkg') {
       const targetId = confirmDialog.pkg.id;
@@ -1278,11 +1278,13 @@ export default function App() {
   const handleChangeSupervisionYearFilter = (nextYear: string) => {
     setSupervisionYearFilter(nextYear);
     setSelectedPrintClasses([]);
+    setSelectedSupervisionClass(null);
   };
 
   const handleChangeSupervisionSemesterFilter = (nextSemester: 'all' | SemesterType) => {
     setSupervisionSemesterFilter(nextSemester);
     setSelectedPrintClasses([]);
+    setSelectedSupervisionClass(null);
   };
 
   const handlePrintSupervisionClass = (report: ClassCollectiveReport) => {

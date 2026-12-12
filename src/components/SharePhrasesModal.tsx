@@ -90,7 +90,20 @@ export const SharePhrasesModal: React.FC<SharePhrasesModalProps> = ({
     setImportTemplates(true);
     setImportStrategy('merge');
     setImportResult(null);
-  }, [isOpen, initialMode, customWnioski.length, customTemplates.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialMode]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 

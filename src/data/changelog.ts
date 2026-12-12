@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.7';
+export const APP_VERSION = '1.8.8';
 export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.8',
+    date: 'grudzień 2026',
+    title: 'Poprawki po audycie: PDF, formularze, Nadzór dyrektora, PWA i dostępność',
+    summary:
+      'Usunięto błędy wykryte podczas audytu całego programu: poprawiono skalowanie bardzo długich wydruków PDF, działanie przycisku „Wyczyść kartę”, przenoszenie załączników na nowy rok, spójność wydruków NKL/NDST, filtrowanie i kompletność danych w Nadzorze dyrektora, przeładowanie po aktualizacji PWA oraz obsługę klawiatury i czytników ekranu.',
+    changes: [
+      'Naprawiono wyliczanie skali renderowania bardzo wysokich arkuszy PDF (> 15 000 px), umożliwiając bezpieczne zmniejszenie skali poniżej 1 zamiast wymuszania wartości 1 i ucinania płótna; skorygowano także dopasowanie programów i podręczników w Profilu (obsługa klas I–XII oraz eliminacja fałszywego dopasowania słowa „Integracyjna”).',
+      'Poprawiono funkcję „Wyczyść kartę” w Kreatorze (resetuje wyłącznie wypełnioną treść z zachowaniem przedmiotu, klasy i danych nagłówkowych, korzystając zawsze z bieżącego Profilu) oraz przenoszenie kart na nowy rok szkolny (przywracanie „Nie dotyczy” w ścieżce indywidualnej oraz dopasowanie okresu klasyfikacji i odświeżanie tytułów załączników NKL/NDST).',
+      'Usunięto powielanie znaku „%” w formularzu i wydrukach NKL oraz w Nadzorze dyrektora, ukryto na wydruku NDST ukryte wartości z niezaznaczonych działań oraz naprawiono zachowanie wyszukiwania i zaznaczeń po usunięciu szablonu własnego.',
+      'W Nadzorze dyrektora dodano filtrowanie Kart informacyjnych po dacie okresu sprawozdawczego (z zachowaniem kart całorocznych i niejednoznacznych w obu semestrach), reset wybranej klasy przy zmianie filtrów, rozróżnienie kart specjalistów po polu „Uczeń / klasa”, rozszerzono porównywanie wersji o brakujące pola formularzy i tabel oraz uzupełniono widok sieciowy i wydruk A4 o wszystkie zebrane pola wychowawcy i przedmiotów.',
+      'Wzmocniono mechanizm aktualizacji PWA (automatyczne przeładowanie po aktywacji oczekującego Service Workera przez SKIP_WAITING), dodano zamykanie okien dialogowych klawiszem Escape, powiązano etykiety pól z polami tekstowymi (htmlFor/id) oraz rozbudowano testy automatyczne Vitest i jsdom do 93 scenariuszy.',
+    ],
+  },
   {
     version: '1.8.7',
     date: 'grudzień 2026',

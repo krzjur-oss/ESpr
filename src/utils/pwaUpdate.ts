@@ -281,6 +281,25 @@ export async function applyPwaUpdate(): Promise<boolean> {
     return true;
   }
   if (swRegistration?.waiting) {
+    if (
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      navigator.serviceWorker &&
+      typeof navigator.serviceWorker.addEventListener === 'function'
+    ) {
+      let reloaded = false;
+      const onControllerChange = () => {
+        if (reloaded) return;
+        reloaded = true;
+        if (typeof navigator.serviceWorker.removeEventListener === 'function') {
+          navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+        }
+        if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+          window.location.reload();
+        }
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    }
     swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
     return true;
   }

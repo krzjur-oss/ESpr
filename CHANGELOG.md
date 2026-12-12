@@ -4,6 +4,20 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.8] — grudzień 2026
+
+**Poprawki po audycie: PDF, formularze, Nadzór dyrektora, PWA i dostępność**
+
+Usunięto błędy wykryte podczas audytu aplikacji, obejmujące eksport bardzo długich dokumentów PDF, logikę formularzy i wydruków, kompletność i porównywanie w Nadzorze dyrektora, przeładowanie po aktualizacji PWA oraz dostępność okien dialogowych i pól.
+
+- **PDF i dopasowanie programów:** Naprawiono `computeSafeCanvasScale` w `src/utils/pdfExport.ts` (zmniejszanie skali `< 1` dla bardzo długich arkuszy do minimum `0.25`) oraz zastąpiono regex w `extractGradeNumber` w `src/utils/documentFactory.ts` wywołaniem `parseClassSortKey` (obsługa klas rzymskich I–XII bez fałszywego dopasowania słowa „Integracyjna”).
+- **Formularze i wydruki:** Poprawiono `clearDocumentFields` (zachowuje tożsamość i nagłówek karty przy czyszczeniu treści), `App.tsx` (odczyt aktualnego profilu przy czyszczeniu karty), `cloneDocumentsForNewSchoolYear` (`individualPathNotApplicable = true` oraz dopasowanie okresu i tytułów NKL/NDST), `PrintDocumentRenderer.tsx` / `UzasadnienieNieklasyfikowaniaForm.tsx` (oczyszczanie zduplikowanego `%` oraz ukrywanie szczegółów niezaznaczonych działań NDST) i `TemplatePickerModal.tsx` (zachowanie wyszukiwania i filtrowania po usunięciu szablonu).
+- **Nadzór dyrektora i porównywanie zmian:** Dodano `inferKartaInformacyjnaSemester` w `src/utils/supervision.ts` (filtrowanie Kart informacyjnych po dacie okresu z zachowaniem całorocznych i niejednoznacznych), reset aktywnej klasy po zmianie filtrów, rozróżnianie kart specjalisty w `semanticDocSignature` po `studentInfo`, pełniejsze porównywanie pól i wierszy w `compareDocumentFields` oraz parytet danych pomiędzy `DirectorSupervisionView.tsx` i `ClassCollectivePrintSheet.tsx`.
+- **Aktualizacje PWA i dostępność:** Dodano nasłuchiwanie `controllerchange` z przeładowaniem w gałęzi awaryjnej `applyPwaUpdate()` w `src/utils/pwaUpdate.ts`, obsługę klawisza `Escape` i atrybuty dialogowe ARIA w oknach modalnych oraz powiązanie `<label htmlFor>` z `<textarea id>` przez `useId()` w `FormPrimitives.tsx`.
+- **Testy automatyczne:** Rozbudowano zestaw testów Vitest i `jsdom` do **93 scenariuszy** w 7 plikach testowych.
+
+---
+
 ## [1.8.7] — grudzień 2026
 
 **Alfabetyczne sortowanie klas (cyfry arabskie i rzymskie) w całym programie**

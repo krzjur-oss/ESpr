@@ -61,6 +61,18 @@ export const ConclusionPickerModal: React.FC<ConclusionPickerModalProps> = ({
     }
   }, [isOpen, suggestedCategoryId]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   const mergedCategories = useMemo(
     () => buildMergedWnioskiCategories(customWnioski),
     [customWnioski]

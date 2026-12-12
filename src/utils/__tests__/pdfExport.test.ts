@@ -297,6 +297,22 @@ describe('Direct PDF export (jsPDF + html2canvas-pro)', () => {
     expect(passedOptions?.scale).toBeDefined();
     expect(passedOptions?.scale).toBeGreaterThanOrEqual(1);
     expect(passedOptions?.scale).toBeLessThan(2);
+
+    html2CanvasSpy.mockClear();
+    const veryTallSheet = createFakeElement('article');
+    veryTallSheet.scrollWidth = 794;
+    veryTallSheet.scrollHeight = 25_000;
+    html2CanvasSpy.mockResolvedValueOnce(createFakeCanvas(794, 15_000));
+
+    const tallRes = await exportElementsToPdf(
+      [veryTallSheet as unknown as HTMLElement],
+      'bardzo-dluga-karta'
+    );
+    expect(tallRes.ok).toBe(true);
+    const tallPassedOptions = html2CanvasSpy.mock.calls[0]?.[1] as { scale?: number } | undefined;
+    expect(tallPassedOptions?.scale).toBeDefined();
+    expect(tallPassedOptions?.scale).toBeLessThan(1);
+    expect(tallPassedOptions?.scale).toBeGreaterThanOrEqual(0.25);
   });
 
   it('F-08: odrzuca partie przekraczające limit MAX_PDF_SHEETS_PER_RUN (40 arkuszy)', async () => {

@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import { Bookmark, BookmarkPlus, BookOpen, Clock, Lock, RotateCcw, Unlock } from 'lucide-react';
 import { useTemplates } from '../../context/TemplatesContext';
 import { TemplateSectionCategory } from '../../types/reports';
@@ -86,6 +86,7 @@ export const TemplateTextareaField: React.FC<TemplateTextareaFieldProps> = ({
   placeholder,
   rows = 3,
 }) => {
+  const textareaId = useId();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const templates = useTemplates();
   const hasContent = value.trim().length > 0;
@@ -93,7 +94,9 @@ export const TemplateTextareaField: React.FC<TemplateTextareaFieldProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="block text-xs font-medium text-slate-700">{label}</label>
+        <label htmlFor={textareaId} className="block text-xs font-medium text-slate-700">
+          {label}
+        </label>
         {templates && (
           <div className="flex items-center gap-1.5">
             {hasContent && (
@@ -141,6 +144,7 @@ export const TemplateTextareaField: React.FC<TemplateTextareaFieldProps> = ({
         )}
       </div>
       <textarea
+        id={textareaId}
         ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -169,6 +173,7 @@ export const ConclusionsField: React.FC<ConclusionsFieldProps> = ({
   placeholder,
   rows = 5,
 }) => {
+  const textareaId = useId();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const templates = useTemplates();
   const hasContent = value.trim().length > 0;
@@ -176,7 +181,9 @@ export const ConclusionsField: React.FC<ConclusionsFieldProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="block text-xs font-medium text-slate-700">{label}</label>
+        <label htmlFor={textareaId} className="block text-xs font-medium text-slate-700">
+          {label}
+        </label>
         <div className="flex flex-wrap items-center gap-1.5">
           {templates && hasContent && (
             <button
@@ -231,6 +238,7 @@ export const ConclusionsField: React.FC<ConclusionsFieldProps> = ({
         </div>
       </div>
       <textarea
+        id={textareaId}
         ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}

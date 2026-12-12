@@ -1342,6 +1342,55 @@ describe('Groups B, C, D: IndexedDB, import/export, konflikty rewizji i migracja
       unsubscribe();
       resetPwaUpdateStateForTests();
       expect(await applyPwaUpdate()).toBe(false);
+
+      // Fallback path when only swRegistration.waiting is available (without applyUpdateHandler)
+      const origNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+      const origWinDesc = Object.getOwnPropertyDescriptor(globalThis, 'window');
+      const reloadSpy = vi.fn();
+      const postMessageSpy = vi.fn();
+      const listenerBox: { cb: (() => void) | null } = { cb: null };
+      Object.defineProperty(globalThis, 'navigator', {
+        value: {
+          onLine: true,
+          serviceWorker: {
+            addEventListener: (_type: string, cb: () => void) => {
+              listenerBox.cb = cb;
+            },
+            removeEventListener: vi.fn(),
+          },
+        },
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, 'window', {
+        value: {
+          location: { reload: reloadSpy },
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      try {
+        setPwaRegistration({
+          waiting: { postMessage: postMessageSpy },
+        } as unknown as ServiceWorkerRegistration);
+
+        const fallbackApplied = await applyPwaUpdate();
+        expect(fallbackApplied).toBe(true);
+        expect(postMessageSpy).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+        expect(listenerBox.cb).not.toBeNull();
+        listenerBox.cb?.();
+        listenerBox.cb?.();
+        expect(reloadSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        if (origNavDesc) {
+          Object.defineProperty(globalThis, 'navigator', origNavDesc);
+        }
+        if (origWinDesc) {
+          Object.defineProperty(globalThis, 'window', origWinDesc);
+        }
+        resetPwaUpdateStateForTests();
+      }
     });
 
     it('F-03: odroczenie banera ("Później") ukrywa promptVisible, ale zachowuje hasPendingUpdate dla widoku O programie', () => {

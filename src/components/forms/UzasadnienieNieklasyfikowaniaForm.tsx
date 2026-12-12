@@ -20,6 +20,7 @@ import {
   getProfileTeacherOptions,
   getProfileYearOptions,
 } from './ProfileComboInput';
+import { stripTrailingPercent } from '../../utils/documentFactory';
 
 interface Props {
   doc: UzasadnienieNieklasyfikowaniaDoc;
@@ -233,7 +234,7 @@ export const UzasadnienieNieklasyfikowaniaForm: React.FC<Props> = ({
               uzyskał/a podstaw do ustalenia {isAnnual ? 'rocznej' : 'śródrocznej'} oceny
               klasyfikacyjnej z powodu{' '}
               <strong className="font-mono-tabular text-slate-900">
-                {doc.absencePercent.trim() || '..........'} %
+                {stripTrailingPercent(doc.absencePercent) || '..........'} %
               </strong>{' '}
               nieobecności na zajęciach.
             </p>
