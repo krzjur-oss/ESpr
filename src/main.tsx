@@ -24,13 +24,16 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { notifyPwaNeedRefresh } from './utils/pwaUpdate';
+import { notifyPwaNeedRefresh, setPwaRegistration } from './utils/pwaUpdate';
 import './index.css';
 
 const updateSW = registerSW({
   immediate: false,
   onNeedRefresh() {
     notifyPwaNeedRefresh(updateSW);
+  },
+  onRegisteredSW(_swUrl, registration) {
+    setPwaRegistration(registration, updateSW);
   },
 });
 

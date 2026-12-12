@@ -1,5 +1,5 @@
-export const APP_VERSION = '1.8.4';
-export const APP_RELEASE_DATE = 'listopad 2026';
+export const APP_VERSION = '1.8.6';
+export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
   version: string;
@@ -10,6 +10,32 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.6',
+    date: 'grudzień 2026',
+    title: 'Ręczne sprawdzanie aktualizacji w „O programie” i komunikat po aktualizacji',
+    summary:
+      'Rozbudowano obsługę aktualizacji aplikacji PWA o przycisk „Sprawdź aktualizacje” w zakładce „O programie”, zachowanie możliwości instalacji po kliknięciu „Później” oraz komunikat powitalny po aktualizacji z przejściem do Historii zmian.',
+    changes: [
+      'W zakładce „O programie → Informacje o programie” dodano sekcję „Aktualizacje aplikacji” z przyciskiem „Sprawdź aktualizacje” i czytelną informacją o wyniku (nowa wersja gotowa do instalacji, program aktualny, brak połączenia z internetem lub brak aktywnego Service Workera w trybie deweloperskim).',
+      'Kliknięcie „Później” na górnym banerze aktualizacji ukrywa baner w bieżącej sesji, zachowując gotową aktualizację oraz aktywny przycisk „Zaktualizuj teraz” w zakładce „O programie” (z ochroną przed przeładowaniem podczas generowania PDF, w trybie RAM, przy konflikcie danych oraz przy otwartych oknach dialogowych).',
+      'Po przeładowaniu do nowszej wersji aplikacja wyświetla jednorazowy komunikat z numerem nowej wersji oraz przyciskiem „Zobacz historię zmian” otwierającym bezpośrednio listę nowości (bez pokazywania komunikatu przy pierwszym uruchomieniu przed akceptacją regulaminu).',
+      'Zgodnie z założeniami sprawdzanie aktualizacji odbywa się wyłącznie przy uruchomieniu aplikacji oraz ręcznie na żądanie użytkownika (bez odpytywania w tle po powrocie do karty), a zestaw testów automatycznych Vitest i jsdom rozszerzono do 83 scenariuszy.',
+    ],
+  },
+  {
+    version: '1.8.5',
+    date: 'grudzień 2026',
+    title: 'Scalanie powtarzających się wpisów w sprawozdaniu zbiorczym i wyszukiwanie po treści',
+    summary:
+      'Dodano automatyczne scalanie powtarzających się punktów z kilku klas przy zaczytywaniu sprawozdań zbiorczych (pkt 03 i 04) oraz wyszukiwanie własnych wniosków i szablonów wyłącznie po treści w Bazie wniosków.',
+    changes: [
+      'W sprawozdaniu zbiorczym koordynatora (zarówno w trybie klas I–III, jak i przedmiotowym) funkcja „Zaczytaj z kart” automatycznie scala powtarzające się wpisy z różnych klas w punktach 03 i 04 (np. „Kl. 1A, 1B: Wyjście do teatru” oraz „• Kl. 1A, 1B: ...” dla wniosków do dalszej pracy).',
+      'Wykrywanie powtórzeń działa punkt po punkcie (linia po linii) i ignoruje nadmiarowe spacje, różne znaki wypunktowania (•, -, –, —, *) oraz wielkość liter, łącząc klasy bez ich dublowania i wyświetlając po zaczytaniu podsumowanie liczby kart oraz scalonych wpisów.',
+      'W zakładce „Baza wniosków” dodano dedykowane pole wyszukiwania filtrujące jednocześnie własne wnioski oraz szablony własne wyłącznie według ich treści (z podświetlaniem dopasowanych fraz, ignorowaniem polskich znaków, przełącznikiem Wszystkie / Wnioski / Szablony i szybkimi akcjami wstawiania, kopiowania, edycji i usuwania).',
+      'W zakładce „Szablony własne” dodano przełącznik zakresu wyszukiwania („Nazwa i treść” / „Tylko treść”) oraz rozbudowano testy automatyczne Vitest i jsdom do 79 scenariuszy.',
+    ],
+  },
   {
     version: '1.8.4',
     date: 'listopad 2026',

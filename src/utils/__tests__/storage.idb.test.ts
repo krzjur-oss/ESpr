@@ -4,11 +4,19 @@ import { AppState } from '../../types/reports';
 import { createDefaultProfile, createDocumentByType, createInitialAppState } from '../documentFactory';
 import { formatLocalDateTag } from '../importLimits';
 import {
+  LAST_SEEN_VERSION_STORAGE_KEY,
+  acknowledgePostUpdateNotice,
   applyPwaUpdate,
+  checkForPwaUpdate,
   dismissPwaUpdatePrompt,
+  evaluatePostUpdateNotice,
+  getPwaUpdateSnapshot,
+  markPendingPostUpdateReload,
   notifyPwaNeedRefresh,
   resetPwaUpdateStateForTests,
+  setPwaRegistration,
   subscribePwaUpdate,
+  subscribePwaUpdateState,
 } from '../pwaUpdate';
 import {
   BACKUP_REMINDER_INTERVAL_DAYS,
@@ -1334,6 +1342,156 @@ describe('Groups B, C, D: IndexedDB, import/export, konflikty rewizji i migracja
       unsubscribe();
       resetPwaUpdateStateForTests();
       expect(await applyPwaUpdate()).toBe(false);
+    });
+
+    it('F-03: odroczenie banera ("Później") ukrywa promptVisible, ale zachowuje hasPendingUpdate dla widoku O programie', () => {
+      resetPwaUpdateStateForTests();
+      const applySpy = vi.fn(async () => {});
+      const snapshots: boolean[] = [];
+      const unsub = subscribePwaUpdateState((snap) => {
+        snapshots.push(snap.hasPendingUpdate);
+      });
+
+      notifyPwaNeedRefresh(applySpy);
+      expect(getPwaUpdateSnapshot()).toMatchObject({
+        hasPendingUpdate: true,
+        promptVisible: true,
+        checkStatus: 'available',
+      });
+
+      dismissPwaUpdatePrompt();
+      expect(getPwaUpdateSnapshot()).toMatchObject({
+        hasPendingUpdate: true,
+        promptVisible: false,
+        checkStatus: 'available',
+      });
+      expect(snapshots).toEqual([false, true, true]);
+
+      unsub();
+      resetPwaUpdateStateForTests();
+    });
+
+    it('F-04: checkForPwaUpdate obsługuje brak rejestracji, offline, aktualną wersję i wykrycie nowej wersji SW', async () => {
+      resetPwaUpdateStateForTests();
+      const origNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+
+      const setNavigatorMock = (onLine: boolean, controller: unknown = null) => {
+        Object.defineProperty(globalThis, 'navigator', {
+          value: {
+            onLine,
+            serviceWorker: { controller },
+          },
+          configurable: true,
+          writable: true,
+        });
+      };
+
+      try {
+        setNavigatorMock(true, null);
+        expect(await checkForPwaUpdate()).toBe('unavailable');
+        expect(getPwaUpdateSnapshot().checkStatus).toBe('unavailable');
+
+        setNavigatorMock(false, null);
+        expect(await checkForPwaUpdate()).toBe('offline');
+        expect(getPwaUpdateSnapshot().checkStatus).toBe('offline');
+
+        setNavigatorMock(true, {});
+        const updateSpy = vi.fn(async () => {});
+        setPwaRegistration({
+          waiting: null,
+          installing: null,
+          update: updateSpy,
+        } as unknown as ServiceWorkerRegistration);
+
+        expect(await checkForPwaUpdate()).toBe('up_to_date');
+        expect(updateSpy).toHaveBeenCalledTimes(1);
+        expect(getPwaUpdateSnapshot().hasPendingUpdate).toBe(false);
+
+        const waitingWorker = { postMessage: vi.fn() } as unknown as ServiceWorker;
+        const regWithWaiting = {
+          waiting: null as ServiceWorker | null,
+          installing: null as ServiceWorker | null,
+          update: vi.fn(async () => {
+            regWithWaiting.waiting = waitingWorker;
+          }),
+        };
+        setPwaRegistration(regWithWaiting as unknown as ServiceWorkerRegistration);
+        expect(await checkForPwaUpdate()).toBe('available');
+        expect(getPwaUpdateSnapshot()).toMatchObject({
+          hasPendingUpdate: true,
+          promptVisible: true,
+          checkStatus: 'available',
+        });
+      } finally {
+        if (origNavigatorDescriptor) {
+          Object.defineProperty(globalThis, 'navigator', origNavigatorDescriptor);
+        }
+        resetPwaUpdateStateForTests();
+      }
+    });
+
+    it('F-05: powiadomienie poaktualizacyjne pomija onboarding i pierwszy start, wykrywa zmianę wersji oraz przeładowanie', () => {
+      const ls = new MemoryStorage();
+      const ss = new MemoryStorage();
+      const origLs = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+      const origSs = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+
+      Object.defineProperty(globalThis, 'localStorage', {
+        value: ls,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(globalThis, 'sessionStorage', {
+        value: ss,
+        configurable: true,
+        writable: true,
+      });
+
+      try {
+        expect(evaluatePostUpdateNotice('1.8.5', { isOnboardingLocked: true })).toEqual({
+          show: false,
+          previousVersion: null,
+        });
+        expect(ls.getItem(LAST_SEEN_VERSION_STORAGE_KEY)).toBeNull();
+
+        expect(evaluatePostUpdateNotice('1.8.5', { isOnboardingLocked: false })).toEqual({
+          show: false,
+          previousVersion: null,
+        });
+        expect(ls.getItem(LAST_SEEN_VERSION_STORAGE_KEY)).toBe('1.8.5');
+
+        ls.setItem(LAST_SEEN_VERSION_STORAGE_KEY, '1.8.4');
+        expect(evaluatePostUpdateNotice('1.8.5', { isOnboardingLocked: false })).toEqual({
+          show: true,
+          previousVersion: '1.8.4',
+        });
+
+        acknowledgePostUpdateNotice('1.8.5');
+        expect(ls.getItem(LAST_SEEN_VERSION_STORAGE_KEY)).toBe('1.8.5');
+        expect(evaluatePostUpdateNotice('1.8.5', { isOnboardingLocked: false })).toEqual({
+          show: false,
+          previousVersion: null,
+        });
+
+        markPendingPostUpdateReload('1.8.5');
+        expect(evaluatePostUpdateNotice('1.8.5', { isOnboardingLocked: false })).toEqual({
+          show: true,
+          previousVersion: null,
+        });
+
+        acknowledgePostUpdateNotice('1.8.5');
+        expect(evaluatePostUpdateNotice('1.8.5', { isOnboardingLocked: false })).toEqual({
+          show: false,
+          previousVersion: null,
+        });
+      } finally {
+        if (origLs) {
+          Object.defineProperty(globalThis, 'localStorage', origLs);
+        }
+        if (origSs) {
+          Object.defineProperty(globalThis, 'sessionStorage', origSs);
+        }
+      }
     });
   });
 });

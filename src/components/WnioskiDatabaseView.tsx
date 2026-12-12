@@ -88,8 +88,14 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
   const [newText, setNewText] = useState('');
   const [addedFeedback, setAddedFeedback] = useState(false);
 
+  // Unified custom content search state (Baza wniosków)
+  const [customContentSearch, setCustomContentSearch] = useState('');
+  const [customTypeFilter, setCustomTypeFilter] = useState<'all' | 'wnioski' | 'szablony'>('all');
+  const [showAllCustomList, setShowAllCustomList] = useState(false);
+
   // Custom templates state
   const [tplSearch, setTplSearch] = useState('');
+  const [tplSearchScope, setTplSearchScope] = useState<'all' | 'content'>('all');
   const [tplCategoryFilter, setTplCategoryFilter] = useState<'all' | TemplateSectionCategory>('all');
   const [newTplTitle, setNewTplTitle] = useState('');
   const [newTplCategory, setNewTplCategory] = useState<TemplateSectionCategory>('ogolne');
@@ -210,6 +216,47 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
     [filteredCategories]
   );
 
+  const categoryLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const opt of WNIOSKI_CATEGORY_OPTIONS) {
+      map.set(opt.id, opt.label);
+    }
+    return map;
+  }, []);
+
+  const parsedCustomContentQuery = useMemo(
+    () => parseSearchQuery(customContentSearch, true),
+    [customContentSearch]
+  );
+
+  const filteredCustomWnioskiByContent = useMemo(() => {
+    if (customTypeFilter === 'szablony') return [];
+    const hasQuery = parsedCustomContentQuery.allTerms.length > 0;
+    if (!hasQuery) return customWnioski;
+    return customWnioski
+      .map((entry) => ({
+        entry,
+        score: scoreTextMatch([entry.text], parsedCustomContentQuery, 'all', true),
+      }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.entry);
+  }, [customWnioski, customTypeFilter, parsedCustomContentQuery]);
+
+  const filteredCustomTemplatesByContent = useMemo(() => {
+    if (customTypeFilter === 'wnioski') return [];
+    const hasQuery = parsedCustomContentQuery.allTerms.length > 0;
+    if (!hasQuery) return customTemplates;
+    return customTemplates
+      .map((tpl) => ({
+        tpl,
+        score: scoreTextMatch([tpl.content], parsedCustomContentQuery, 'all', true),
+      }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.tpl);
+  }, [customTemplates, customTypeFilter, parsedCustomContentQuery]);
+
   const parsedTplQuery = useMemo(
     () => parseSearchQuery(tplSearch, true),
     [tplSearch]
@@ -217,35 +264,23 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
 
   const filteredTemplates = useMemo(() => {
     const hasQuery = parsedTplQuery.allTerms.length > 0;
+    const getFields = (tpl: CustomTemplateEntry) =>
+      tplSearchScope === 'content'
+        ? [tpl.content]
+        : [tpl.title, tpl.content, TEMPLATE_CATEGORY_LABELS[tpl.category]];
+
     const list = customTemplates.filter((tpl) => {
       if (tplCategoryFilter !== 'all' && tpl.category !== tplCategoryFilter) return false;
       if (!hasQuery) return true;
-      return (
-        scoreTextMatch(
-          [tpl.title, tpl.content, TEMPLATE_CATEGORY_LABELS[tpl.category]],
-          parsedTplQuery,
-          'all',
-          true
-        ) > 0
-      );
+      return scoreTextMatch(getFields(tpl), parsedTplQuery, 'all', true) > 0;
     });
     if (!hasQuery) return list;
     return [...list].sort(
       (a, b) =>
-        scoreTextMatch(
-          [b.title, b.content, TEMPLATE_CATEGORY_LABELS[b.category]],
-          parsedTplQuery,
-          'all',
-          true
-        ) -
-        scoreTextMatch(
-          [a.title, a.content, TEMPLATE_CATEGORY_LABELS[a.category]],
-          parsedTplQuery,
-          'all',
-          true
-        )
+        scoreTextMatch(getFields(b), parsedTplQuery, 'all', true) -
+        scoreTextMatch(getFields(a), parsedTplQuery, 'all', true)
     );
-  }, [customTemplates, tplSearch, tplCategoryFilter, parsedTplQuery]);
+  }, [customTemplates, tplSearch, tplSearchScope, tplCategoryFilter, parsedTplQuery]);
 
   const handleCopy = async (text: string, key: string) => {
     try {
@@ -404,6 +439,305 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
               </span>
             </div>
           )}
+
+          {/* Dedicated search for custom conclusions & custom templates by content */}
+          <section
+            aria-labelledby="custom-content-search-heading"
+            className="mb-6 rounded-xl border border-blue-200/80 bg-blue-50/30 p-4 sm:p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2
+                  id="custom-content-search-heading"
+                  className="text-sm font-semibold text-slate-900"
+                >
+                  Wyszukaj własne wnioski i szablony według treści
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                  Zapisane własne wnioski: <strong className="text-slate-900">{customWnioski.length}</strong> · Szablony własne:{' '}
+                  <strong className="text-slate-900">{customTemplates.length}</strong>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Zakres typów własnych wpisów"
+                  className="inline-flex rounded-lg bg-slate-200/70 p-0.5"
+                >
+                  {(
+                    [
+                      { id: 'all', label: 'Wszystkie' },
+                      { id: 'wnioski', label: 'Wnioski' },
+                      { id: 'szablony', label: 'Szablony' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCustomTypeFilter(opt.id)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                        customTypeFilter === opt.id
+                          ? 'bg-white text-blue-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {customWnioski.length + customTemplates.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCustomList((v) => !v)}
+                    aria-expanded={showAllCustomList || customContentSearch.trim().length > 0}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                      showAllCustomList
+                        ? 'border-blue-900 bg-blue-900 text-white'
+                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {showAllCustomList ? 'Zwiń listę' : 'Pokaż wszystkie'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                id="custom-content-search-input"
+                type="text"
+                aria-label="Wyszukaj własne wnioski i szablony według treści"
+                value={customContentSearch}
+                onChange={(e) => setCustomContentSearch(e.target.value)}
+                placeholder="Szukaj we własnych wnioskach i szablonach według treści..."
+                className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-9 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
+              />
+              {customContentSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCustomContentSearch('')}
+                  aria-label="Wyczyść szukanie we własnych wnioskach i szablonach"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {(customContentSearch.trim().length > 0 || showAllCustomList) && (
+              <div className="space-y-3 pt-1">
+                {customWnioski.length === 0 && customTemplates.length === 0 ? (
+                  <p className="rounded-lg border border-slate-200 bg-white p-4 text-center text-xs text-slate-500">
+                    Nie masz jeszcze zapisanych własnych wniosków ani szablonów. Dodaj własny wniosek poniżej albo zapisz fragment w Kreatorze.
+                  </p>
+                ) : filteredCustomWnioskiByContent.length === 0 &&
+                  filteredCustomTemplatesByContent.length === 0 ? (
+                  <div className="rounded-lg border border-slate-200 bg-white p-4 text-center space-y-1.5">
+                    <p className="text-xs text-slate-600">
+                      Brak własnych wniosków i szablonów zawierających wpisaną treść.
+                    </p>
+                    {customContentSearch.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomContentSearch('');
+                          setCustomTypeFilter('all');
+                        }}
+                        className="text-xs font-semibold text-blue-900 hover:underline cursor-pointer"
+                      >
+                        Wyczyść wyszukiwanie
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+                      <span>
+                        Pasujące własne wpisy:{' '}
+                        <strong className="text-slate-900">
+                          {filteredCustomWnioskiByContent.length}
+                        </strong>{' '}
+                        wniosków,{' '}
+                        <strong className="text-slate-900">
+                          {filteredCustomTemplatesByContent.length}
+                        </strong>{' '}
+                        szablonów
+                      </span>
+                      {customContentSearch.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomContentSearch('')}
+                          className="font-semibold text-blue-900 hover:underline cursor-pointer"
+                        >
+                          Wyczyść frazę
+                        </button>
+                      )}
+                    </div>
+
+                    {filteredCustomWnioskiByContent.length > 0 && (
+                      <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Własne wnioski ({filteredCustomWnioskiByContent.length})
+                        </h3>
+                        <ul className="divide-y divide-slate-100">
+                          {filteredCustomWnioskiByContent.map((entry) => {
+                            const key = `custom_search_w_${entry.id}`;
+                            const isCopied = copiedKey === key;
+                            const isInserted = insertedKey === key;
+                            const catLabel =
+                              categoryLabelMap.get(entry.categoryId) ?? 'Własne wnioski (ogólne)';
+                            return (
+                              <li
+                                key={entry.id}
+                                className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                              >
+                                <div className="space-y-0.5 min-w-0">
+                                  <p className="text-sm text-slate-800 leading-relaxed">
+                                    <HighlightedText
+                                      text={entry.text}
+                                      terms={parsedCustomContentQuery.allTerms}
+                                      active={parsedCustomContentQuery.allTerms.length > 0}
+                                    />
+                                  </p>
+                                  <p className="text-xs text-blue-900 font-medium">
+                                    Własny wniosek · {catLabel}
+                                  </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteCustomWniosek(entry.id)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-red-50 hover:border-red-200 hover:text-red-700 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Usuń</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(entry.text, key)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    {isCopied ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5 text-emerald-700" />
+                                        <span>Skopiowano</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3.5 h-3.5" />
+                                        <span>Kopiuj</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  {canInsertIntoActive && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleInsert(entry.text, key)}
+                                      className="inline-flex items-center gap-1 rounded-md bg-blue-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-800 cursor-pointer"
+                                    >
+                                      {isInserted ? (
+                                        <>
+                                          <Check className="w-3.5 h-3.5" />
+                                          <span>Wstawiono</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <span>Wstaw do karty</span>
+                                          <ArrowRight className="w-3.5 h-3.5" />
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
+
+                    {filteredCustomTemplatesByContent.length > 0 && (
+                      <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Szablony własne ({filteredCustomTemplatesByContent.length})
+                        </h3>
+                        <ul className="divide-y divide-slate-100">
+                          {filteredCustomTemplatesByContent.map((tpl) => {
+                            const copyKey = `custom_search_tpl_${tpl.id}`;
+                            const isCopied = copiedKey === copyKey;
+                            return (
+                              <li
+                                key={tpl.id}
+                                className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
+                              >
+                                <div className="space-y-1 min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-baseline gap-2">
+                                    <span className="text-sm font-semibold text-slate-900">
+                                      {tpl.title}
+                                    </span>
+                                    <span className="text-xs text-blue-900 font-medium">
+                                      Szablon własny · {TEMPLATE_CATEGORY_LABELS[tpl.category]}
+                                    </span>
+                                  </div>
+                                  <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                                    <HighlightedText
+                                      text={tpl.content}
+                                      terms={parsedCustomContentQuery.allTerms}
+                                      active={parsedCustomContentQuery.allTerms.length > 0}
+                                    />
+                                  </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSubTab('szablony');
+                                      startEditingTemplate(tpl);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    <span>Edytuj</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(tpl.content, copyKey)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    {isCopied ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5 text-emerald-700" />
+                                        <span>Skopiowano</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3.5 h-3.5" />
+                                        <span>Kopiuj</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteCustomTemplate(tpl.id)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-red-50 hover:border-red-200 hover:text-red-700 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Usuń</span>
+                                  </button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
           <form
             onSubmit={handleCreateSubmit}
             className="mb-6 rounded-xl border border-slate-200 bg-white p-5 space-y-3"
@@ -832,14 +1166,18 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
           </form>
 
           {/* Filters */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="relative">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div className="relative md:col-span-5">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
                 value={tplSearch}
                 onChange={(e) => setTplSearch(e.target.value)}
-                placeholder="Szukaj szablonu po nazwie lub treści..."
+                placeholder={
+                  tplSearchScope === 'content'
+                    ? 'Szukaj szablonu wyłącznie po treści...'
+                    : 'Szukaj szablonu po nazwie lub treści...'
+                }
                 className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-9 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
               />
               {tplSearch && (
@@ -853,20 +1191,50 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                 </button>
               )}
             </div>
-            <select
-              value={tplCategoryFilter}
-              onChange={(e) =>
-                setTplCategoryFilter(e.target.value as 'all' | TemplateSectionCategory)
-              }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
+            <div className="md:col-span-4">
+              <select
+                value={tplCategoryFilter}
+                onChange={(e) =>
+                  setTplCategoryFilter(e.target.value as 'all' | TemplateSectionCategory)
+                }
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
+              >
+                <option value="all">Wszystkie kategorie ({customTemplates.length})</option>
+                {(Object.keys(TEMPLATE_CATEGORY_LABELS) as TemplateSectionCategory[]).map((k) => (
+                  <option key={k} value={k}>
+                    {TEMPLATE_CATEGORY_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div
+              role="group"
+              aria-label="Zakres wyszukiwania szablonów"
+              className="md:col-span-3 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
             >
-              <option value="all">Wszystkie kategorie ({customTemplates.length})</option>
-              {(Object.keys(TEMPLATE_CATEGORY_LABELS) as TemplateSectionCategory[]).map((k) => (
-                <option key={k} value={k}>
-                  {TEMPLATE_CATEGORY_LABELS[k]}
-                </option>
-              ))}
-            </select>
+              <button
+                type="button"
+                onClick={() => setTplSearchScope('all')}
+                className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  tplSearchScope === 'all'
+                    ? 'bg-white text-blue-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Nazwa i treść
+              </button>
+              <button
+                type="button"
+                onClick={() => setTplSearchScope('content')}
+                className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  tplSearchScope === 'content'
+                    ? 'bg-white text-blue-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Tylko treść
+              </button>
+            </div>
           </div>
 
           {/* Templates list */}
@@ -955,7 +1323,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                               <HighlightedText
                                 text={tpl.title}
                                 terms={parsedTplQuery.allTerms}
-                                active={parsedTplQuery.allTerms.length > 0}
+                                active={parsedTplQuery.allTerms.length > 0 && tplSearchScope !== 'content'}
                               />
                             </h3>
                             <span className="text-xs text-slate-500">

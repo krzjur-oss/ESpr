@@ -1,5 +1,5 @@
-import React from 'react';
-import { Layers, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Layers, Plus, Trash2 } from 'lucide-react';
 import {
   CURRICULUM_STATUS_LABELS,
   CurriculumStatus,
@@ -9,7 +9,7 @@ import {
   ZbiorczeRow,
 } from '../../types/reports';
 import {
-  aggregateIntoCoordinatorDoc,
+  aggregateIntoCoordinatorDocWithStats,
   createId,
   getMatchingSubjectCardsForCoordinator,
 } from '../../utils/documentFactory';
@@ -108,10 +108,45 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
     update({ rows: doc.rows.filter((r) => r.id !== id) });
   };
 
+  const [aggregateFeedback, setAggregateFeedback] = useState<{
+    cardsCount: number;
+    mergedDuplicatesCount: number;
+  } | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setAggregateFeedback(null);
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+  }, [doc.id]);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleAggregateFromCards = () => {
     if (doc.isLocked) return;
-    const aggregated = aggregateIntoCoordinatorDoc(allDocuments, doc);
-    onChange(aggregated);
+    const result = aggregateIntoCoordinatorDocWithStats(allDocuments, doc);
+    onChange(result.doc);
+    if (result.cardsCount > 0) {
+      setAggregateFeedback({
+        cardsCount: result.cardsCount,
+        mergedDuplicatesCount: result.mergedDuplicatesCount,
+      });
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+      feedbackTimerRef.current = window.setTimeout(() => {
+        setAggregateFeedback(null);
+        feedbackTimerRef.current = null;
+      }, 6000);
+    }
   };
 
   return (
@@ -262,6 +297,37 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
             </button>
           </div>
         </div>
+
+        {aggregateFeedback && (
+          <div
+            role="status"
+            className="mb-4 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3.5 py-2 text-xs text-blue-950"
+          >
+            <CheckCircle2 className="w-4 h-4 text-blue-900 shrink-0" aria-hidden="true" />
+            <span>
+              Zaczytano dane z{' '}
+              <strong className="font-semibold tabular-nums">{aggregateFeedback.cardsCount}</strong>{' '}
+              {aggregateFeedback.cardsCount === 1 ? 'karty' : 'kart'} —{' '}
+              {aggregateFeedback.mergedDuplicatesCount > 0 ? (
+                <>
+                  scalono{' '}
+                  <strong className="font-semibold tabular-nums">
+                    {aggregateFeedback.mergedDuplicatesCount}
+                  </strong>{' '}
+                  {aggregateFeedback.mergedDuplicatesCount === 1
+                    ? 'powtarzający się wpis'
+                    : aggregateFeedback.mergedDuplicatesCount >= 2 &&
+                        aggregateFeedback.mergedDuplicatesCount <= 4
+                      ? 'powtarzające się wpisy'
+                      : 'powtarzających się wpisów'}{' '}
+                  w pkt 03–04.
+                </>
+              ) : (
+                'brak powtarzających się wpisów w pkt 03–04.'
+              )}
+            </span>
+          </div>
+        )}
 
         <div className="space-y-3">
           {doc.rows.map((row, idx) => (

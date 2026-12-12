@@ -8,6 +8,7 @@ import {
   FileDown,
   FilePlus2,
   FileText,
+  History,
   Loader2,
   PanelRightClose,
   PanelRightOpen,
@@ -78,9 +79,17 @@ import {
 import { exportElementsToPdf, PdfExportProgress } from './utils/pdfExport';
 import { triggerWindowPrint } from './utils/printDocument';
 import {
+  acknowledgePostUpdateNotice,
   applyPwaUpdate,
+  checkForPwaUpdate,
+  clearPendingPostUpdateReload,
   dismissPwaUpdatePrompt,
-  subscribePwaUpdate,
+  evaluatePostUpdateNotice,
+  getPwaUpdateSnapshot,
+  markPendingPostUpdateReload,
+  type PostUpdateNoticeState,
+  type PwaUpdateSnapshot,
+  subscribePwaUpdateState,
 } from './utils/pwaUpdate';
 import {
   acceptTermsAndConditions,
@@ -182,7 +191,13 @@ export default function App() {
     dbRevision: number;
     existingDocsCount: number;
   } | null>(null);
-  const [pwaUpdateAvailable, setPwaUpdateAvailable] = useState(false);
+  const [pwaUpdateState, setPwaUpdateState] = useState<PwaUpdateSnapshot>(() =>
+    getPwaUpdateSnapshot()
+  );
+  const [postUpdateNotice, setPostUpdateNotice] = useState<PostUpdateNoticeState>({
+    show: false,
+    previousVersion: null,
+  });
   const [isApplyingPwaUpdate, setIsApplyingPwaUpdate] = useState(false);
   const [backupImportError, setBackupImportError] = useState<string | null>(null);
   const [persistenceNotice, setPersistenceNotice] = useState<string | null>(null);
@@ -306,8 +321,8 @@ export default function App() {
     const unsubCrossTab = subscribeCrossTabChanges(() => {
       setHasExternalTabUpdate(true);
     });
-    const unsubPwaUpdate = subscribePwaUpdate((available) => {
-      setPwaUpdateAvailable(available);
+    const unsubPwaUpdate = subscribePwaUpdateState((nextSnapshot) => {
+      setPwaUpdateState(nextSnapshot);
     });
     return () => {
       unsubSave();
@@ -316,6 +331,16 @@ export default function App() {
       unsubPwaUpdate();
     };
   }, []);
+
+  useEffect(() => {
+    if (isHydrating || requiresTermsAcceptance) return;
+    const nextNotice = evaluatePostUpdateNotice(APP_VERSION, {
+      isOnboardingLocked: false,
+    });
+    if (nextNotice.show) {
+      setPostUpdateNotice(nextNotice);
+    }
+  }, [isHydrating, requiresTermsAcceptance]);
 
   useEffect(() => {
     if (pdfNotice?.type !== 'success') return;
@@ -1541,10 +1566,30 @@ export default function App() {
         );
         return;
       }
-      await applyPwaUpdate();
+      markPendingPostUpdateReload(APP_VERSION);
+      const applied = await applyPwaUpdate();
+      if (!applied) {
+        clearPendingPostUpdateReload();
+      }
+    } catch {
+      clearPendingPostUpdateReload();
+      setPersistenceNotice('Nie udało się uruchomić aktualizacji aplikacji. Spróbuj ponownie.');
     } finally {
       setIsApplyingPwaUpdate(false);
     }
+  };
+
+  const handleDismissPostUpdateNotice = () => {
+    acknowledgePostUpdateNotice(APP_VERSION);
+    setPostUpdateNotice({ show: false, previousVersion: null });
+  };
+
+  const handleOpenChangelogFromNotice = () => {
+    acknowledgePostUpdateNotice(APP_VERSION);
+    setPostUpdateNotice({ show: false, previousVersion: null });
+    setAboutSection('changelog');
+    setActiveTab('o_programie');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -1564,7 +1609,7 @@ export default function App() {
         pdfProgress={pdfProgress}
       />
 
-      {pwaUpdateAvailable && (
+      {pwaUpdateState.promptVisible && (
         <div
           role="status"
           className="no-print border-b border-blue-200 bg-blue-50 px-4 md:px-6 py-2.5 text-xs text-blue-950"
@@ -1590,9 +1635,51 @@ export default function App() {
               <button
                 type="button"
                 onClick={dismissPwaUpdatePrompt}
-                className="rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-medium text-blue-950 hover:bg-blue-100 transition-colors cursor-pointer"
+                className="rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-medium text-blue-950 hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 Później
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {postUpdateNotice.show && !isOnboardingLocked && (
+        <div
+          role="status"
+          className="no-print border-b border-emerald-200 bg-emerald-50 px-4 md:px-6 py-2.5 text-xs text-emerald-950"
+        >
+          <div className="mx-auto max-w-[1440px] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-medium">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>
+                Zaktualizowano program do wersji{' '}
+                <strong className="font-mono-tabular">v{APP_VERSION}</strong>
+                {postUpdateNotice.previousVersion ? (
+                  <>
+                    {' '}
+                    (z wersji{' '}
+                    <span className="font-mono-tabular">v{postUpdateNotice.previousVersion}</span>)
+                  </>
+                ) : null}
+                . Sprawdź listę nowości i zmian.
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenChangelogFromNotice}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>Zobacz historię zmian</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDismissPostUpdateNotice}
+                className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-950 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Zamknij
               </button>
             </div>
           </div>
@@ -2015,6 +2102,11 @@ export default function App() {
             <AboutView
               activeSection={aboutSection}
               onChangeSection={setAboutSection}
+              pwaUpdateState={pwaUpdateState}
+              pwaUpdateBlockReason={pwaUpdateBlockReason}
+              isApplyingPwaUpdate={isApplyingPwaUpdate}
+              onCheckPwaUpdate={checkForPwaUpdate}
+              onApplyPwaUpdate={handleApplyPwaUpdate}
             />
           </Suspense>
         )}

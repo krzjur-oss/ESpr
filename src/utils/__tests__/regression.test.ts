@@ -6,6 +6,7 @@ import { PrintDocumentRenderer } from '../../components/print/PrintDocumentRende
 import { DocumentType } from '../../types/reports';
 import {
   aggregateIntoCoordinatorDoc,
+  aggregateIntoCoordinatorDocWithStats,
   cloneDocumentsForNewSchoolYear,
   createDefaultProfile,
   createDocumentByType,
@@ -131,6 +132,7 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
       expect(aggregated.rows).toHaveLength(1);
       expect(aggregated.rows[0]?.className).toBe('5A');
       expect(aggregated.rows[0]?.failingCount).toBe('2');
+      expect(aggregated.futureConclusions).toBe('• Kl. 5A: Więcej ćwiczeń rachunkowych.');
     }
 
     const rolled = cloneDocumentsForNewSchoolYear(
@@ -445,5 +447,90 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
     );
     expect(resAsSame.added).toBe(0);
     expect(resAsSame.diffs).toHaveLength(1);
+  });
+
+  it('scala powtarzające się wpisy z kilku klas punkt po punkcie w pkt 03 i 04 sprawozdania zbiorczego', () => {
+    const profile = createDefaultProfile();
+    profile.schoolYear = '2026/2027';
+    profile.defaultSemester = 'I';
+
+    const c1a = createDocumentByType('efekty_nauczania', profile);
+    const c1b = createDocumentByType('efekty_nauczania', profile);
+    const c1aDuplicateClass = createDocumentByType('efekty_nauczania', profile);
+    const cNoClass = createDocumentByType('efekty_nauczania', profile);
+
+    if (
+      c1a.type !== 'efekty_nauczania' ||
+      c1b.type !== 'efekty_nauczania' ||
+      c1aDuplicateClass.type !== 'efekty_nauczania' ||
+      cNoClass.type !== 'efekty_nauczania'
+    ) {
+      throw new Error('Nieoczekiwany typ dokumentu');
+    }
+
+    c1a.className = '1A';
+    c1a.competitionsNone = false;
+    c1a.competitionsDetails = '• Konkurs  Czytelniczy\n- Kangurek Matematyczny';
+    c1a.educationalTrips = 'Wyjście do teatru\nWizyta w muzeum';
+    c1a.preventiveProgram = '• Dzień Bezpiecznego Internetu';
+    c1a.previousConclusionsStatus = 'Wdrożono głośne czytanie';
+    c1a.futureConclusions = '• Utrwalać tabliczkę mnożenia\n• Ćwiczyć czytanie ze zrozumieniem';
+
+    c1b.className = '1B';
+    c1b.competitionsNone = false;
+    c1b.competitionsDetails = 'konkurs czytelniczy\n* Konkurs plastyczny';
+    c1b.educationalTrips = '- wyjście  do teatru';
+    c1b.preventiveProgram = '- dzień bezpiecznego internetu\n• Warsztaty o emocjach';
+    c1b.previousConclusionsStatus = '• wdrożono głośne  czytanie';
+    c1b.futureConclusions = '- Utrwalać tabliczkę  mnożenia\n• Praca nad ortografią';
+
+    c1aDuplicateClass.className = '1a';
+    c1aDuplicateClass.competitionsNone = true;
+    c1aDuplicateClass.competitionsDetails = 'Ignorowane bo brak';
+    c1aDuplicateClass.educationalTrips = 'Wyjście do teatru';
+    c1aDuplicateClass.preventiveProgram = '';
+    c1aDuplicateClass.previousConclusionsStatus = '';
+    c1aDuplicateClass.futureConclusions = '';
+
+    cNoClass.className = '';
+    cNoClass.educationalTrips = 'Wyjazd integracyjny';
+    cNoClass.futureConclusions = '• Wspólny wniosek bez klasy';
+
+    const coordEarly = createDocumentByType('zbiorcze_efekty', profile);
+    if (coordEarly.type !== 'zbiorcze_efekty') throw new Error('Nieoczekiwany typ');
+    coordEarly.mode = 'wczesnoszkolna';
+
+    const resEarly = aggregateIntoCoordinatorDocWithStats(
+      [c1a, c1b, c1aDuplicateClass, cNoClass, coordEarly],
+      coordEarly
+    );
+
+    expect(resEarly.cardsCount).toBe(4);
+    expect(resEarly.mergedDuplicatesCount).toBe(6);
+
+    expect(resEarly.doc.achievements).toBe(
+      'Kl. 1A, 1B: Konkurs Czytelniczy\nKl. 1A: Kangurek Matematyczny\nKl. 1B: Konkurs plastyczny'
+    );
+    expect(resEarly.doc.educationalTrips).toBe(
+      'Kl. 1A, 1B: Wyjście do teatru\nKl. 1A: Wizyta w muzeum\nWyjazd integracyjny'
+    );
+    expect(resEarly.doc.preventiveProgram).toBe(
+      'Kl. 1A, 1B: Dzień Bezpiecznego Internetu\nKl. 1B: Warsztaty o emocjach'
+    );
+    expect(resEarly.doc.previousConclusionsStatus).toBe('Kl. 1A, 1B: Wdrożono głośne czytanie');
+    expect(resEarly.doc.futureConclusions).toBe(
+      '• Kl. 1A, 1B: Utrwalać tabliczkę mnożenia\n• Kl. 1A: Ćwiczyć czytanie ze zrozumieniem\n• Kl. 1B: Praca nad ortografią\n• Wspólny wniosek bez klasy'
+    );
+
+    // Wariant przedmiotowy działa analogicznie
+    const coordSubject = createDocumentByType('zbiorcze_efekty', profile);
+    if (coordSubject.type === 'zbiorcze_efekty') {
+      coordSubject.mode = 'przedmiotowy';
+      const resSubject = aggregateIntoCoordinatorDocWithStats([c1a, c1b], coordSubject);
+      expect(resSubject.doc.educationalTrips).toBe(
+        'Kl. 1A, 1B: Wyjście do teatru\nKl. 1A: Wizyta w muzeum'
+      );
+      expect(resSubject.mergedDuplicatesCount).toBe(5);
+    }
   });
 });

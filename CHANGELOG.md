@@ -4,6 +4,32 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.6] — grudzień 2026
+
+**Ręczne sprawdzanie aktualizacji w „O programie” i komunikat po aktualizacji**
+
+Rozbudowano obsługę aktualizacji aplikacji PWA o przycisk „Sprawdź aktualizacje” w zakładce „O programie”, zachowanie możliwości instalacji po odłożeniu górnego banera oraz powiadomienie po aktualizacji z linkiem do Historii zmian.
+
+- W `src/components/AboutView.tsx` (sekcja **Informacje o programie**) dodano panel **„Aktualizacje aplikacji”** z przyciskiem **„Sprawdź aktualizacje”**, prezentującym aktualny stan Service Workera (`available`, `up_to_date`, `offline`, `unavailable`, `error`).
+- Rozdzielono stan widoczności górnego banera od obecności oczekującej aktualizacji w `src/utils/pwaUpdate.ts` (`promptVisible` vs `hasPendingUpdate`), dzięki czemu kliknięcie **„Później”** ukrywa górny baner, ale pozostawia aktywny przycisk **„Zaktualizuj teraz”** w zakładce **O programie** z zachowaniem blokad bezpieczeństwa (`pwaUpdateBlockReason`).
+- Dodano jednorazowy komunikat po aktualizacji w `src/App.tsx` z przyciskiem **„Zobacz historię zmian”** (kierującym bezpośrednio do sekcji *Historia zmian* i utrwalającym potwierdzoną wersję w `localStorage`), z pominięciem etapu przed akceptacją regulaminu oraz pierwszego uruchomienia.
+- Przechwycono referencję `ServiceWorkerRegistration` w `src/main.tsx` (`onRegisteredSW`), utrzymując sprawdzanie aktualizacji wyłącznie przy otwarciu aplikacji i ręcznie na żądanie użytkownika, oraz rozszerzono testy Vitest i `jsdom` do **83 scenariuszy**.
+
+---
+
+## [1.8.5] — grudzień 2026
+
+**Scalanie powtarzających się wpisów w sprawozdaniu zbiorczym i wyszukiwanie po treści**
+
+Dodano automatyczne scalanie powtarzających się punktów z kilku klas przy zaczytywaniu sprawozdań zbiorczych (pkt 03 i 04) oraz wyszukiwanie własnych wniosków i szablonów wyłącznie po treści w Bazie wniosków.
+
+- W sprawozdaniu zbiorczym koordynatora (tryb edukacji wczesnoszkolnej I–III oraz zespołów przedmiotowych) funkcja **„Zaczytaj z kart”** (`aggregateIntoCoordinatorDocWithStats` w `src/utils/documentFactory.ts` i `src/components/forms/ZbiorczeEfektyForm.tsx`) automatycznie scala powtarzające się wpisy z wielu klas w punktach **03** i **04**, łącząc nazwy klas (np. `Kl. 1A, 1B: ...` oraz `• Kl. 1A, 1B: ...` w polu wniosków do dalszej pracy).
+- Deduplikacja analizuje treść punkt po punkcie (linia po linii) z ignorowaniem nadmiarowych spacji, znaków wypunktowania (`•`, `-`, `–`, `—`, `*`) oraz wielkości liter, usuwa powtórzenia tej samej klasy i wyświetla dyskretne podsumowanie liczby zaczytanych kart oraz scalonych powtórzeń.
+- W `src/components/WnioskiDatabaseView.tsx` dodano dedykowane pole wyszukiwania filtrujące jednocześnie własne wnioski oraz szablony własne wyłącznie po treści (z podświetlaniem trafień, ignorowaniem polskich znaków, filtrem **Wszystkie / Wnioski / Szablony** oraz bezpośrednimi akcjami wstawiania, kopiowania, edycji i usuwania), a w zakładce **Szablony własne** dodano przełącznik **„Nazwa i treść” / „Tylko treść”**.
+- Rozbudowano testy jednostkowe oraz komponentów UI w `jsdom` (łącznie **79 testów** w 7 plikach testowych Vitest).
+
+---
+
 ## [1.8.4] — listopad 2026
 
 **Poprawa oceny rozmiaru eksportu ZIP, podział kodu (lazy loading) i porządki dokumentacji**

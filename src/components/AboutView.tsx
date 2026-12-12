@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Database,
@@ -10,10 +12,17 @@ import {
   Info,
   Mail,
   Printer,
+  RefreshCw,
   Scale,
   ShieldCheck,
+  WifiOff,
 } from 'lucide-react';
 import { APP_RELEASE_DATE, APP_VERSION, CHANGELOG_ENTRIES } from '../data/changelog';
+import {
+  checkForPwaUpdate,
+  getPwaUpdateSnapshot,
+  type PwaUpdateSnapshot,
+} from '../utils/pwaUpdate';
 import {
   AuxiliaryToolNoticeCallout,
   BackupRecommendationCallout,
@@ -27,12 +36,31 @@ export type AboutSection = 'info' | 'changelog' | 'regulamin' | 'licencja';
 interface AboutViewProps {
   activeSection: AboutSection;
   onChangeSection: (section: AboutSection) => void;
+  pwaUpdateState?: PwaUpdateSnapshot;
+  pwaUpdateBlockReason?: string | null;
+  isApplyingPwaUpdate?: boolean;
+  onCheckPwaUpdate?: () => Promise<unknown> | void;
+  onApplyPwaUpdate?: () => Promise<void> | void;
 }
 
 export const AboutView: React.FC<AboutViewProps> = ({
   activeSection,
   onChangeSection,
+  pwaUpdateState,
+  pwaUpdateBlockReason = null,
+  isApplyingPwaUpdate = false,
+  onCheckPwaUpdate,
+  onApplyPwaUpdate,
 }) => {
+  const effectivePwaState = pwaUpdateState ?? getPwaUpdateSnapshot();
+  const isCheckingUpdate = effectivePwaState.checkStatus === 'checking';
+  const handleCheckUpdateClick = () => {
+    if (onCheckPwaUpdate) {
+      void onCheckPwaUpdate();
+    } else {
+      void checkForPwaUpdate();
+    }
+  };
   const [expandedVersions, setExpandedVersions] = useState<Set<string>>(() => {
     const latest = CHANGELOG_ENTRIES[0]?.version;
     return latest ? new Set([latest]) : new Set();
@@ -260,6 +288,109 @@ export const AboutView: React.FC<AboutViewProps> = ({
                 </dd>
               </div>
             </dl>
+          </section>
+
+          {/* Application Updates */}
+          <section
+            aria-labelledby="about-updates-heading"
+            className="rounded-xl border border-slate-200 bg-white p-6"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h2 id="about-updates-heading" className="text-base font-semibold text-slate-900">
+                  Aktualizacje aplikacji
+                </h2>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Aktualnie używana wersja:{' '}
+                  <strong className="font-mono-tabular text-slate-900">
+                    v{APP_VERSION}
+                  </strong>{' '}
+                  <span className="font-mono-tabular text-slate-500">
+                    ({APP_RELEASE_DATE})
+                  </span>
+                  . Program sprawdza dostępność nowej wersji przy otwarciu oraz po kliknięciu przycisku poniżej.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isCheckingUpdate || isApplyingPwaUpdate}
+                  onClick={handleCheckUpdateClick}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    {isCheckingUpdate ? 'Sprawdzanie aktualizacji…' : 'Sprawdź aktualizacje'}
+                  </span>
+                </button>
+                {effectivePwaState.hasPendingUpdate && onApplyPwaUpdate && (
+                  <button
+                    type="button"
+                    disabled={Boolean(pwaUpdateBlockReason) || isApplyingPwaUpdate}
+                    onClick={() => void onApplyPwaUpdate()}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] rounded-lg bg-blue-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${isApplyingPwaUpdate ? 'animate-spin' : ''}`}
+                    />
+                    <span>
+                      {isApplyingPwaUpdate ? 'Zapisywanie i aktualizacja…' : 'Zaktualizuj teraz'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {effectivePwaState.hasPendingUpdate && (
+              <div
+                role="status"
+                className="mt-4 flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-950"
+              >
+                <RefreshCw className="w-4 h-4 text-blue-900 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-medium">
+                    Dostępna jest nowa wersja aplikacji gotowa do instalacji.
+                    {!effectivePwaState.promptVisible
+                      ? ' Górny baner został odłożony na później — możesz zaktualizować program tutaj w dowolnym momencie.'
+                      : ''}
+                  </p>
+                  {pwaUpdateBlockReason && (
+                    <p className="text-[11px] text-blue-900">{pwaUpdateBlockReason}</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {!effectivePwaState.hasPendingUpdate &&
+              effectivePwaState.checkStatus !== 'idle' &&
+              effectivePwaState.checkStatus !== 'checking' &&
+              effectivePwaState.checkMessage && (
+                <div
+                  role={effectivePwaState.checkStatus === 'error' ? 'alert' : 'status'}
+                  className={`mt-4 flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs ${
+                    effectivePwaState.checkStatus === 'up_to_date'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                      : effectivePwaState.checkStatus === 'offline'
+                        ? 'border-amber-200 bg-amber-50 text-amber-950'
+                        : effectivePwaState.checkStatus === 'error'
+                          ? 'border-red-200 bg-red-50 text-red-900'
+                          : 'border-slate-200 bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  {effectivePwaState.checkStatus === 'up_to_date' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                  ) : effectivePwaState.checkStatus === 'offline' ? (
+                    <WifiOff className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  ) : effectivePwaState.checkStatus === 'error' ? (
+                    <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                  ) : (
+                    <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                  )}
+                  <span>{effectivePwaState.checkMessage}</span>
+                </div>
+              )}
           </section>
         </div>
       )}

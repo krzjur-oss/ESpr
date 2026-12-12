@@ -743,14 +743,105 @@ export function getMatchingSubjectCardsForCoordinator(
   });
 }
 
-export function aggregateIntoCoordinatorDoc(
+const LEADING_BULLET_REGEX = /^(?:[•●◦▪▫‣⁃\-–—*]+\s*)+/;
+
+function cleanEntryLineDisplay(rawLine: string): string {
+  return rawLine
+    .trim()
+    .replace(LEADING_BULLET_REGEX, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeEntryComparisonKey(displayLine: string): string {
+  return displayLine.toLocaleLowerCase('pl-PL');
+}
+
+interface MergedCardLinesResult {
+  text: string;
+  mergedCount: number;
+}
+
+function mergeCardFieldLines(
+  cards: EfektyNauczaniaDoc[],
+  extractField: (card: EfektyNauczaniaDoc) => string,
+  options?: { bulletPrefix?: boolean }
+): MergedCardLinesResult {
+  const groupsMap = new Map<
+    string,
+    {
+      displayText: string;
+      classes: string[];
+      seenClassKeys: Set<string>;
+    }
+  >();
+
+  let totalNonEmptyLines = 0;
+
+  for (const card of cards) {
+    const rawValue = extractField(card);
+    if (!rawValue.trim()) continue;
+
+    const cardClass = card.className.trim();
+    const classKey = cardClass.toLocaleLowerCase('pl-PL');
+    const rawLines = rawValue.split(/\r?\n/);
+
+    for (const rawLine of rawLines) {
+      const cleaned = cleanEntryLineDisplay(rawLine);
+      if (!cleaned) continue;
+
+      totalNonEmptyLines++;
+      const key = normalizeEntryComparisonKey(cleaned);
+      let group = groupsMap.get(key);
+
+      if (!group) {
+        group = {
+          displayText: cleaned,
+          classes: [],
+          seenClassKeys: new Set<string>(),
+        };
+        groupsMap.set(key, group);
+      }
+
+      if (cardClass && !group.seenClassKeys.has(classKey)) {
+        group.seenClassKeys.add(classKey);
+        group.classes.push(cardClass);
+      }
+    }
+  }
+
+  const bullet = options?.bulletPrefix ? '• ' : '';
+  const mergedLines: string[] = [];
+
+  for (const group of groupsMap.values()) {
+    const classPrefix = group.classes.length > 0 ? `Kl. ${group.classes.join(', ')}: ` : '';
+    mergedLines.push(`${bullet}${classPrefix}${group.displayText}`);
+  }
+
+  return {
+    text: mergedLines.join('\n'),
+    mergedCount: Math.max(0, totalNonEmptyLines - groupsMap.size),
+  };
+}
+
+export interface CoordinatorAggregationResult {
+  doc: ZbiorczeEfektyDoc;
+  cardsCount: number;
+  mergedDuplicatesCount: number;
+}
+
+export function aggregateIntoCoordinatorDocWithStats(
   allDocs: ReportDocument[],
   target: ZbiorczeEfektyDoc
-): ZbiorczeEfektyDoc {
+): CoordinatorAggregationResult {
   const matchingCards = getMatchingSubjectCardsForCoordinator(allDocs, target);
 
   if (matchingCards.length === 0) {
-    return target;
+    return {
+      doc: target,
+      cardsCount: 0,
+      mergedDuplicatesCount: 0,
+    };
   }
 
   const rows: ZbiorczeRow[] = matchingCards.map((c) => ({
@@ -764,38 +855,50 @@ export function aggregateIntoCoordinatorDoc(
     notes: c.gradesNotes || '',
   }));
 
-  const achievementsList = matchingCards
-    .filter((c) => !c.competitionsNone && c.competitionsDetails.trim())
-    .map((c) => `${c.className ? `Kl. ${c.className}: ` : ''}${c.competitionsDetails.trim()}`);
+  const achievementsMerged = mergeCardFieldLines(matchingCards, (c) =>
+    !c.competitionsNone ? c.competitionsDetails : ''
+  );
+  const tripsMerged = mergeCardFieldLines(matchingCards, (c) => c.educationalTrips);
+  const preventiveMerged = mergeCardFieldLines(matchingCards, (c) => c.preventiveProgram);
+  const prevConclusionsMerged = mergeCardFieldLines(
+    matchingCards,
+    (c) => c.previousConclusionsStatus
+  );
+  const futureConclusionsMerged = mergeCardFieldLines(
+    matchingCards,
+    (c) => c.futureConclusions,
+    { bulletPrefix: true }
+  );
 
-  const tripsList = matchingCards
-    .filter((c) => c.educationalTrips.trim())
-    .map((c) => `${c.className ? `Kl. ${c.className}: ` : ''}${c.educationalTrips.trim()}`);
-
-  const preventiveList = matchingCards
-    .filter((c) => c.preventiveProgram.trim())
-    .map((c) => `${c.className ? `Kl. ${c.className}: ` : ''}${c.preventiveProgram.trim()}`);
-
-  const prevConclusions = matchingCards
-    .filter((c) => c.previousConclusionsStatus.trim())
-    .map((c) => `${c.className ? `Kl. ${c.className}: ` : ''}${c.previousConclusionsStatus.trim()}`);
-
-  const futureConclusions = matchingCards
-    .filter((c) => c.futureConclusions.trim())
-    .map((c) => c.futureConclusions.trim());
-
-  const uniqueFuture = Array.from(new Set(futureConclusions));
+  const mergedDuplicatesCount =
+    achievementsMerged.mergedCount +
+    tripsMerged.mergedCount +
+    preventiveMerged.mergedCount +
+    prevConclusionsMerged.mergedCount +
+    futureConclusionsMerged.mergedCount;
 
   return {
-    ...target,
-    updatedAt: new Date().toISOString(),
-    rows,
-    achievements: achievementsList.join('\n') || target.achievements,
-    educationalTrips: tripsList.join('\n') || target.educationalTrips,
-    preventiveProgram: preventiveList.join('\n') || target.preventiveProgram,
-    previousConclusionsStatus: prevConclusions.join('\n') || target.previousConclusionsStatus,
-    futureConclusions: uniqueFuture.join('\n') || target.futureConclusions,
+    doc: {
+      ...target,
+      updatedAt: new Date().toISOString(),
+      rows,
+      achievements: achievementsMerged.text || target.achievements,
+      educationalTrips: tripsMerged.text || target.educationalTrips,
+      preventiveProgram: preventiveMerged.text || target.preventiveProgram,
+      previousConclusionsStatus:
+        prevConclusionsMerged.text || target.previousConclusionsStatus,
+      futureConclusions: futureConclusionsMerged.text || target.futureConclusions,
+    },
+    cardsCount: matchingCards.length,
+    mergedDuplicatesCount,
   };
+}
+
+export function aggregateIntoCoordinatorDoc(
+  allDocs: ReportDocument[],
+  target: ZbiorczeEfektyDoc
+): ZbiorczeEfektyDoc {
+  return aggregateIntoCoordinatorDocWithStats(allDocs, target).doc;
 }
 
 export function createInitialAppState(): AppState {

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AboutView } from '../AboutView';
 import { ConfirmModal } from '../ConfirmModal';
 import { BackupJsonView } from '../BackupJsonView';
+import { ZbiorczeEfektyForm } from '../forms/ZbiorczeEfektyForm';
 import { createDocumentByType, createInitialAppState } from '../../utils/documentFactory';
 import { MAX_ZIP_ENTRY_BYTES } from '../../utils/importLimits';
 import { buildFullBackupPayload } from '../../utils/storage';
@@ -149,5 +151,125 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
       URL.createObjectURL = origCreateObjectUrl;
       URL.revokeObjectURL = origRevokeObjectUrl;
     }
+  });
+
+  it('ZbiorczeEfektyForm: przycisk "Zaczytaj z kart" automatycznie scala powtarzające się wpisy i pokazuje komunikat', () => {
+    const base = createInitialAppState();
+    const card1 = createDocumentByType('efekty_nauczania', base.profile);
+    const card2 = createDocumentByType('efekty_nauczania', base.profile);
+    const coord = createDocumentByType('zbiorcze_efekty', base.profile);
+
+    if (
+      card1.type !== 'efekty_nauczania' ||
+      card2.type !== 'efekty_nauczania' ||
+      coord.type !== 'zbiorcze_efekty'
+    ) {
+      throw new Error('Nieoczekiwany typ dokumentu');
+    }
+
+    card1.className = '2A';
+    card1.educationalTrips = '• Wycieczka do ZOO';
+    card1.futureConclusions = '• Ćwiczyć czytanie';
+
+    card2.className = '2B';
+    card2.educationalTrips = '- wycieczka  do zoo';
+    card2.futureConclusions = '• Ćwiczyć czytanie\n• Więcej gier dydaktycznych';
+
+    coord.mode = 'wczesnoszkolna';
+
+    const onChange = vi.fn();
+    render(
+      <ZbiorczeEfektyForm
+        doc={coord}
+        allDocuments={[card1, card2, coord]}
+        profile={base.profile}
+        onChange={onChange}
+        onOpenConclusionsPicker={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Zaczytaj z kart \(2\)/i }));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const updated = onChange.mock.calls[0]?.[0];
+    expect(updated?.educationalTrips).toBe('Kl. 2A, 2B: Wycieczka do ZOO');
+    expect(updated?.futureConclusions).toBe(
+      '• Kl. 2A, 2B: Ćwiczyć czytanie\n• Kl. 2B: Więcej gier dydaktycznych'
+    );
+
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain('Zaczytano dane z 2 kart');
+    expect(status.textContent).toContain('scalono 2 powtarzające się wpisy w pkt 03–04');
+  });
+
+  it('AboutView: umożliwia ręczne sprawdzenie aktualizacji oraz instalację po kliknięciu Później', () => {
+    const onCheckPwaUpdate = vi.fn();
+    const onApplyPwaUpdate = vi.fn();
+
+    const { rerender } = render(
+      <AboutView
+        activeSection="info"
+        onChangeSection={vi.fn()}
+        pwaUpdateState={{
+          hasPendingUpdate: false,
+          promptVisible: false,
+          checkStatus: 'up_to_date',
+          checkMessage: 'Korzystasz z najnowszej dostępnej wersji programu.',
+          lastCheckedAt: '2026-12-12T12:00:00.000Z',
+        }}
+        onCheckPwaUpdate={onCheckPwaUpdate}
+        onApplyPwaUpdate={onApplyPwaUpdate}
+      />
+    );
+
+    const checkBtn = screen.getByRole('button', { name: 'Sprawdź aktualizacje' });
+    fireEvent.click(checkBtn);
+    expect(onCheckPwaUpdate).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Korzystasz z najnowszej dostępnej wersji programu.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Zaktualizuj teraz' })).toBeNull();
+
+    rerender(
+      <AboutView
+        activeSection="info"
+        onChangeSection={vi.fn()}
+        pwaUpdateState={{
+          hasPendingUpdate: true,
+          promptVisible: false,
+          checkStatus: 'available',
+          checkMessage: 'Dostępna jest nowa wersja programu gotowa do instalacji.',
+          lastCheckedAt: '2026-12-12T12:01:00.000Z',
+        }}
+        pwaUpdateBlockReason={null}
+        onCheckPwaUpdate={onCheckPwaUpdate}
+        onApplyPwaUpdate={onApplyPwaUpdate}
+      />
+    );
+
+    expect(screen.getByText(/Górny baner został odłożony na później/i)).toBeTruthy();
+    const applyBtn = screen.getByRole('button', { name: 'Zaktualizuj teraz' });
+    fireEvent.click(applyBtn);
+    expect(onApplyPwaUpdate).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <AboutView
+        activeSection="info"
+        onChangeSection={vi.fn()}
+        pwaUpdateState={{
+          hasPendingUpdate: true,
+          promptVisible: false,
+          checkStatus: 'available',
+          checkMessage: 'Dostępna jest nowa wersja programu gotowa do instalacji.',
+          lastCheckedAt: '2026-12-12T12:01:00.000Z',
+        }}
+        pwaUpdateBlockReason="Trwa generowanie pliku PDF."
+        onCheckPwaUpdate={onCheckPwaUpdate}
+        onApplyPwaUpdate={onApplyPwaUpdate}
+      />
+    );
+
+    const disabledApplyBtn = screen.getByRole('button', { name: 'Zaktualizuj teraz' });
+    expect((disabledApplyBtn as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Trwa generowanie pliku PDF.')).toBeTruthy();
   });
 });

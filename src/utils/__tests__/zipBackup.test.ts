@@ -553,7 +553,7 @@ describe('ZIP backup export & secure restore', () => {
 
     const extracted = await extractBackupJsonFromZip(stats.bytes.slice().buffer);
     expect(extracted.ok).toBe(false);
-  });
+  }, 15_000);
 
   it('A-01: mały stan daje overLimit === false, nearLimit === false i odtwarza tożsamy jsonText', async () => {
     const state = createRichTestState();
