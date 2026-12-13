@@ -5,6 +5,7 @@ import { AboutView } from '../AboutView';
 import { ConfirmModal } from '../ConfirmModal';
 import { BackupJsonView } from '../BackupJsonView';
 import { DirectorSupervisionView } from '../DirectorSupervisionView';
+import { ExportCoordinatorModal } from '../ExportCoordinatorModal';
 import { ExportSupervisionModal } from '../ExportSupervisionModal';
 import { ProfileView } from '../ProfileView';
 import { TemplatePickerModal } from '../TemplatePickerModal';
@@ -12,9 +13,14 @@ import { TemplateTextareaField } from '../forms/FormPrimitives';
 import { OpiniaFunkcjonowaniaUczniaForm } from '../forms/OpiniaFunkcjonowaniaUczniaForm';
 import { ProtokolRadyPedagogicznejForm } from '../forms/ProtokolRadyPedagogicznejForm';
 import { ZbiorczeEfektyForm } from '../forms/ZbiorczeEfektyForm';
-import { createDocumentByType, createInitialAppState } from '../../utils/documentFactory';
+import {
+  createDefaultProfile,
+  createDocumentByType,
+  createInitialAppState,
+} from '../../utils/documentFactory';
 import { MAX_ZIP_ENTRY_BYTES } from '../../utils/importLimits';
 import { buildFullBackupPayload } from '../../utils/storage';
+import { buildCoordinatorPackagePayload } from '../../utils/coordinatorSync';
 import {
   aggregateClassCollectiveReports,
   buildSupervisionPackagePayload,
@@ -640,5 +646,241 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
       screen.getByRole('button', { name: /Wstaw: „Brak danych potwierdzonych w szkole”/i })
     );
     expect(onChange).toHaveBeenCalledTimes(3);
+  });
+
+  it('ExportCoordinatorModal filtruje karty efektów po przedmiocie i semestrze oraz eksportuje paczkę JSON', () => {
+    const base = createInitialAppState();
+    base.profile.fullName = 'mgr Tomasz Fizyk';
+    base.profile.schoolYear = '2026/2027';
+
+    const mat1 = createDocumentByType('efekty_nauczania', base.profile);
+    const fiz1 = createDocumentByType('efekty_nauczania', base.profile);
+    const fiz2 = createDocumentByType('efekty_nauczania', base.profile);
+    const karta = createDocumentByType('karta_informacyjna', base.profile);
+    if (
+      mat1.type !== 'efekty_nauczania' ||
+      fiz1.type !== 'efekty_nauczania' ||
+      fiz2.type !== 'efekty_nauczania'
+    ) {
+      throw new Error('Nieoczekiwany typ dokumentu');
+    }
+    mat1.subject = 'Matematyka';
+    mat1.className = '6A';
+    mat1.semester = 'I';
+    mat1.title = 'Matematyka · kl. 6A';
+
+    fiz1.subject = 'Fizyka';
+    fiz1.className = '7A';
+    fiz1.semester = 'I';
+    fiz1.title = 'Fizyka · kl. 7A';
+
+    fiz2.subject = 'Fizyka';
+    fiz2.className = '8A';
+    fiz2.semester = 'II';
+    fiz2.title = 'Fizyka · kl. 8A';
+
+    if (!URL.createObjectURL) {
+      Object.defineProperty(URL, 'createObjectURL', {
+        writable: true,
+        value: vi.fn(() => 'blob:mock-coordinator'),
+      });
+    } else {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-coordinator');
+    }
+    if (!URL.revokeObjectURL) {
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        writable: true,
+        value: vi.fn(),
+      });
+    } else {
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    }
+
+    render(
+      <ExportCoordinatorModal
+        isOpen={true}
+        profile={base.profile}
+        documents={[mat1, fiz1, fiz2, karta]}
+        availableYears={['2026/2027']}
+        defaultYearFilter="2026/2027"
+        onClose={vi.fn()}
+      />
+    );
+
+    // Karta informacyjna jest pomijana — widoczne są tylko 3 karty efektów nauczania
+    expect(screen.getByText('Karty efektów nauczania (3 z 3)')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Przedmiot'), { target: { value: 'Fizyka' } });
+    expect(screen.getByText('Karty efektów nauczania (2 z 2)')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Semestr'), { target: { value: 'I' } });
+    expect(screen.getByText('Karty efektów nauczania (1 z 1)')).toBeTruthy();
+    expect(screen.getByText('Fizyka · kl. 7A')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Pobierz paczkę dla koordynatora \(1\)/i }));
+    expect(screen.getByText(/Pobrano paczkę JSON dla koordynatora \(1 karta\)/i)).toBeTruthy();
+  });
+
+  it('ZbiorczeEfektyForm wyświetla otrzymane karty, pozwala na podgląd/usuwanie, zaczytuje z kart i respektuje blokadę', () => {
+    const base = createInitialAppState();
+    base.profile.fullName = 'Koordynator Matematyki';
+    base.profile.schoolYear = '2026/2027';
+    base.profile.defaultSemester = 'I';
+
+    const ownCard = createDocumentByType('efekty_nauczania', base.profile);
+    const receivedCard = createDocumentByType('efekty_nauczania', base.profile);
+    const coordDoc = createDocumentByType('zbiorcze_efekty', base.profile);
+    if (
+      ownCard.type !== 'efekty_nauczania' ||
+      receivedCard.type !== 'efekty_nauczania' ||
+      coordDoc.type !== 'zbiorcze_efekty'
+    ) {
+      throw new Error('Nieoczekiwany typ');
+    }
+
+    ownCard.className = '4A';
+    ownCard.subject = 'Matematyka';
+    ownCard.semester = 'I';
+
+    receivedCard.className = '6B';
+    receivedCard.subject = 'Matematyka';
+    receivedCard.teacherName = 'mgr Adam Nowak';
+    receivedCard.semester = 'I';
+    receivedCard.failingGradesCount = '2';
+    receivedCard.excellentGradesCount = '4';
+    receivedCard.futureConclusions = 'Dodatkowe koło zadaniowe.';
+
+    coordDoc.receivedSubjectCards = [
+      {
+        id: 'rec-ui-1',
+        senderKey: 'adam-nowak',
+        senderName: 'mgr Adam Nowak',
+        exportedAt: '2026-12-12T10:00:00.000Z',
+        importedAt: '2026-12-12T11:00:00.000Z',
+        card: receivedCard,
+      },
+    ];
+
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <ZbiorczeEfektyForm
+        doc={coordDoc}
+        allDocuments={[ownCard, coordDoc]}
+        profile={base.profile}
+        availableYears={['2026/2027']}
+        onChange={onChange}
+        onOpenConclusionsPicker={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('mgr Adam Nowak')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Zaczytaj z kart \(2\)/i })).toBeTruthy();
+
+    // Podgląd szczegółów karty
+    fireEvent.click(screen.getByRole('button', { name: /Podgląd/i }));
+    expect(screen.getByText(/Dodatkowe koło zadaniowe\./i)).toBeTruthy();
+
+    // Wyłączenie własnych kart sesji zawęża licznik do 1 karty otrzymanej
+    const ownCheckbox = screen.getByLabelText(/Uwzględniaj także własne karty efektów z tej sesji/i);
+    fireEvent.click(ownCheckbox);
+    expect(screen.getByRole('button', { name: /Zaczytaj z kart \(1\)/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Zaczytaj z kart \(1\)/i }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]?.[0]?.rows).toHaveLength(1);
+    expect(onChange.mock.calls[0]?.[0]?.rows[0]?.className).toBe('6B');
+
+    // Zablokowana karta blokuje usuwanie i import, ale zachowuje dostępny podgląd
+    rerender(
+      <ZbiorczeEfektyForm
+        doc={{ ...coordDoc, isLocked: true }}
+        allDocuments={[ownCard, coordDoc]}
+        profile={base.profile}
+        availableYears={['2026/2027']}
+        onChange={onChange}
+        onOpenConclusionsPicker={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    const removeBtn = screen.getByRole('button', { name: /^Usuń$/i }) as HTMLButtonElement;
+    expect(removeBtn.disabled).toBe(true);
+    const importBtn = screen.getByRole('button', {
+      name: /Wczytaj karty od nauczycieli/i,
+    }) as HTMLButtonElement;
+    expect(importBtn.disabled).toBe(true);
+  });
+
+  it('ZbiorczeEfektyForm wykrywa poprawioną kartę od nauczyciela podczas importu pliku i otwiera CoordinatorDiffModal', async () => {
+    const teacherProfile = createDefaultProfile();
+    teacherProfile.senderId = 't-sender-99';
+    teacherProfile.fullName = 'mgr Beata Polonistka';
+    teacherProfile.schoolYear = '2026/2027';
+
+    const existingCard = createDocumentByType('efekty_nauczania', teacherProfile);
+    const coordDoc = createDocumentByType('zbiorcze_efekty', teacherProfile);
+    if (existingCard.type !== 'efekty_nauczania' || coordDoc.type !== 'zbiorcze_efekty') {
+      throw new Error('Nieoczekiwany typ');
+    }
+
+    existingCard.subject = 'Język polski';
+    existingCard.className = '5C';
+    existingCard.semester = 'I';
+    existingCard.failingGradesCount = '1';
+
+    coordDoc.subjectOrStage = 'Język polski';
+    coordDoc.semester = 'I';
+    coordDoc.receivedSubjectCards = [
+      {
+        id: 'existing-entry-1',
+        senderKey: 't-sender-99',
+        senderName: 'mgr Beata Polonistka',
+        exportedAt: '2026-12-01T09:00:00.000Z',
+        importedAt: '2026-12-01T10:00:00.000Z',
+        card: existingCard,
+      },
+    ];
+
+    const updatedCard = {
+      ...existingCard,
+      failingGradesCount: '4',
+      futureConclusions: 'Poprawiony plan powtórek ortograficznych.',
+    };
+    const payload = buildCoordinatorPackagePayload(teacherProfile, [updatedCard], {
+      subjectFilter: 'Język polski',
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'I',
+    });
+    const file = new File([JSON.stringify(payload)], 'koordynator-polski.json', {
+      type: 'application/json',
+    });
+
+    const onChange = vi.fn();
+    render(
+      <ZbiorczeEfektyForm
+        doc={coordDoc}
+        allDocuments={[coordDoc]}
+        profile={teacherProfile}
+        availableYears={['2026/2027']}
+        onChange={onChange}
+        onOpenConclusionsPicker={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    const fileInput = screen.getByLabelText('Wybierz pliki JSON z kartami od nauczycieli');
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('Wykryto aktualizację kart przedmiotowych nauczycieli')).toBeTruthy();
+    });
+    expect(screen.getByText('Poprawiony plan powtórek ortograficznych.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zastosuj wybrane decyzje' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const nextReceived = onChange.mock.calls[0]?.[0]?.receivedSubjectCards;
+    expect(nextReceived).toHaveLength(1);
+    expect(nextReceived?.[0]?.card.failingGradesCount).toBe('4');
   });
 });

@@ -10,10 +10,12 @@ import {
   sanitizeProfile,
   sanitizeSupervisionClassNotes,
   sanitizeSupervisionPackages,
+  validateAndParseCoordinatorPackageJson,
   validateAndParseImportedJson,
   validateAndParseSharedPhrasesJson,
   validateAndParseSupervisionPackageJson,
 } from '../storage';
+import { buildCoordinatorPackagePayload } from '../coordinatorSync';
 
 const ALL_DOC_TYPES: DocumentType[] = [
   'efekty_nauczania',
@@ -324,6 +326,126 @@ describe('Group A: Walidacja i sanitizacja', () => {
       expect(doc.learningStrengths).toBe('Bardzo dobra pamięć słuchowa.');
       expect(doc.homeLifeNotes).toBe('Brak danych potwierdzonych w szkole');
       expect(doc.opinionBasis).toContain('Obserwacje funkcjonowania ucznia');
+    }
+  });
+
+  it('waliduje paczkę dla koordynatora (w tym awaryjnie z paczki nadzoru) i odrzuca ją w niekompatybilnych importerach', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Janina Kowalska';
+    profile.schoolYear = '2026/2027';
+
+    const card = createDocumentByType('efekty_nauczania', profile);
+    if (card.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+    card.subject = 'Fizyka';
+    card.className = '8A';
+    card.failingGradesCount = '2';
+
+    const coordPayload = buildCoordinatorPackagePayload(profile, [card], {
+      subjectFilter: 'Fizyka',
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'I',
+    });
+    const coordJson = JSON.stringify(coordPayload);
+
+    const parsed = validateAndParseCoordinatorPackageJson(coordJson);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.sourceKind).toBe('coordinator_subject_package');
+      expect(parsed.pkg.cards).toHaveLength(1);
+      expect(parsed.pkg.cards[0]?.subject).toBe('Fizyka');
+      expect(parsed.pkg.subjectFilter).toBe('Fizyka');
+    }
+
+    // Paczka koordynatora nie powinna być wczytywana jako pełna kopia, paczka dyrektora ani paczka fraz
+    expect(validateAndParseImportedJson(coordJson).ok).toBe(false);
+    expect(validateAndParseSupervisionPackageJson(coordJson).ok).toBe(false);
+    expect(validateAndParseSharedPhrasesJson(coordJson).ok).toBe(false);
+
+    // Paczka nadzoru bez kart efektów nauczania zostaje odrzucona czytelnym błędem
+    const kartaOnly = createDocumentByType('karta_informacyjna', profile);
+    const noEfektySupervision = JSON.stringify({
+      app: 'E-Sprawozdania',
+      kind: 'supervision_package',
+      version: 1,
+      packageId: 'sup-1',
+      teacherKey: 'k-1',
+      exportedAt: new Date().toISOString(),
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'all',
+      teacherProfileSnapshot: profile,
+      documents: [kartaOnly],
+    });
+    const noEfektyRes = validateAndParseCoordinatorPackageJson(noEfektySupervision);
+    expect(noEfektyRes.ok).toBe(false);
+
+    // Paczka nadzoru zawierająca zarówno Kartę informacyjną jak i Efekty nauczania wyodrębnia bezpiecznie karty przedmiotowe
+    const mixedSupervision = JSON.stringify({
+      app: 'E-Sprawozdania',
+      kind: 'supervision_package',
+      version: 1,
+      packageId: 'sup-2',
+      teacherKey: 'k-1',
+      exportedAt: new Date().toISOString(),
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'all',
+      teacherProfileSnapshot: profile,
+      documents: [kartaOnly, card],
+    });
+    const fallbackRes = validateAndParseCoordinatorPackageJson(mixedSupervision);
+    expect(fallbackRes.ok).toBe(true);
+    if (fallbackRes.ok) {
+      expect(fallbackRes.sourceKind).toBe('supervision_package');
+      expect(fallbackRes.pkg.cards).toHaveLength(1);
+    }
+  });
+
+  it('sanitizuje receivedSubjectCards w dokumencie zbiorcze_efekty i odrzuca uszkodzone wpisy', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Koordynator';
+    const validCard = createDocumentByType('efekty_nauczania', profile);
+    if (validCard.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+    validCard.className = '7C';
+    validCard.subject = 'Geografia';
+
+    const wrongTypeCard = createDocumentByType('karta_informacyjna', profile);
+
+    const sanitized = sanitizeDocuments(
+      [
+        {
+          type: 'zbiorcze_efekty',
+          receivedSubjectCards: [
+            {
+              id: 'rec-1',
+              senderKey: 'sender-1',
+              senderName: 'Marek Nauczyciel',
+              exportedAt: '2026-12-10T10:00:00.000Z',
+              importedAt: '2026-12-11T10:00:00.000Z',
+              card: validCard,
+            },
+            {
+              id: 'rec-1',
+              senderKey: 'sender-2',
+              senderName: 'Uszkodzony typ',
+              card: wrongTypeCard,
+            },
+            {
+              id: 'rec-dup',
+              senderKey: 'sender-3',
+              senderName: 'Brak karty',
+            },
+          ],
+        },
+      ],
+      profile
+    );
+
+    expect(sanitized).toHaveLength(1);
+    const coord = sanitized[0];
+    expect(coord?.type).toBe('zbiorcze_efekty');
+    if (coord?.type === 'zbiorcze_efekty') {
+      expect(coord.receivedSubjectCards).toHaveLength(1);
+      expect(coord.receivedSubjectCards?.[0]?.card.className).toBe('7C');
+      expect(coord.receivedSubjectCards?.[0]?.senderName).toBe('Marek Nauczyciel');
     }
   });
 });

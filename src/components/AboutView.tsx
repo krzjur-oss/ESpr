@@ -187,7 +187,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
                   <span>8 typów szkolnych dokumentów</span>
                 </div>
                 <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                  Karty efektów nauczania, zbiorcze sprawozdania koordynatorów, karty informacyjne nauczyciela, podsumowania dla 6 ról specjalistów, protokoły z posiedzeń Rady Pedagogicznej, opinie o funkcjonowaniu ucznia w szkole oraz robocze załączniki klasyfikacyjne: uzasadnienie nieklasyfikowania (I półrocze / roczne) i uzasadnienie oceny niedostatecznej.
+                  Karty efektów nauczania (z eksportem paczek do koordynatora zespołu), zbiorcze sprawozdania koordynatorów (z odbiorem i porównywaniem kart od nauczycieli), karty informacyjne nauczyciela, podsumowania dla 6 ról specjalistów, protokoły z posiedzeń Rady Pedagogicznej, opinie o funkcjonowaniu ucznia w szkole oraz załączniki NKL i NDST.
                 </p>
               </div>
 

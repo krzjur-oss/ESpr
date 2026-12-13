@@ -90,6 +90,30 @@ export interface ZbiorczeRow {
   notes: string;
 }
 
+export interface ReceivedSubjectCardEntry {
+  id: string;
+  senderKey: string;
+  senderName: string;
+  exportedAt: string;
+  importedAt: string;
+  sourcePackageId?: string;
+  card: EfektyNauczaniaDoc;
+}
+
+export interface CoordinatorPackageJsonPayload {
+  app: 'E-Sprawozdania';
+  kind: 'coordinator_subject_package';
+  version: number;
+  packageId: string;
+  teacherKey: string;
+  exportedAt: string;
+  subjectFilter: string;
+  schoolYearFilter: string;
+  semesterFilter: 'all' | SemesterType;
+  teacherProfileSnapshot: TeacherProfile;
+  documents: EfektyNauczaniaDoc[];
+}
+
 export interface ZbiorczeEfektyDoc {
   id: string;
   type: 'zbiorcze_efekty';
@@ -103,6 +127,7 @@ export interface ZbiorczeEfektyDoc {
   subjectOrStage: string;
   mode: 'przedmiotowy' | 'wczesnoszkolna';
   rows: ZbiorczeRow[];
+  receivedSubjectCards?: ReceivedSubjectCardEntry[];
   earlyEdWeakAreas: string;
   earlyEdStrongAreas: string;
   achievements: string;

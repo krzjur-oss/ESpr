@@ -39,12 +39,19 @@ import {
   applySupervisionDiffDecisions,
   buildClassNotesKey,
   buildSupervisionPackagePayload,
+  compareDocumentFields,
   diffSupervisionPackage,
   exportSupervisionPackageAsJson,
   findNameOnlySupervisionMatchIndex,
   inferKartaInformacyjnaSemester,
   mergeSupervisionBatch,
 } from '../supervision';
+import {
+  applyCoordinatorBatchDecisions,
+  buildCoordinatorPackagePayload,
+  classifyCoordinatorCardBatch,
+} from '../coordinatorSync';
+import { validateAndParseCoordinatorPackageJson } from '../storage';
 
 const ALL_DOC_TYPES: DocumentType[] = [
   'efekty_nauczania',
@@ -1220,5 +1227,150 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
     expect(fields).toContain('attachWopfu');
     expect(fields).toContain('supportFormsAndScope');
     expect(fields).toContain('futureConclusions');
+  });
+
+  it('obsługuje pełny obieg kart od nauczycieli do koordynatora (eksport, import, wykrywanie poprawek, agregacja z sesją i czyszczenie)', () => {
+    const teacherProfile = createDefaultProfile();
+    teacherProfile.senderId = 'teacher-mat-1';
+    teacherProfile.fullName = 'Anna Matematyk';
+    teacherProfile.schoolYear = '2026/2027';
+
+    const card10A = createDocumentByType('efekty_nauczania', teacherProfile);
+    const card2A = createDocumentByType('efekty_nauczania', teacherProfile);
+    if (card10A.type !== 'efekty_nauczania' || card2A.type !== 'efekty_nauczania') {
+      throw new Error('Nieoczekiwany typ');
+    }
+    card10A.subject = 'Matematyka';
+    card10A.className = '10A';
+    card10A.semester = 'I';
+    card10A.failingGradesCount = '1';
+    card10A.competitionsDetails = 'Konkurs Kangur';
+
+    card2A.subject = 'Matematyka';
+    card2A.className = '2A';
+    card2A.semester = 'I';
+    card2A.excellentGradesCount = '5';
+    card2A.competitionsDetails = 'Konkurs Kangur';
+
+    const payload1 = buildCoordinatorPackagePayload(teacherProfile, [card10A, card2A], {
+      subjectFilter: 'Matematyka',
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'I',
+    });
+    const parsed1 = validateAndParseCoordinatorPackageJson(JSON.stringify(payload1));
+    expect(parsed1.ok).toBe(true);
+    if (!parsed1.ok) throw new Error('Parse error');
+
+    const coordProfile = createDefaultProfile();
+    coordProfile.fullName = 'Koordynator Zespołu';
+    coordProfile.schoolYear = '2026/2027';
+    coordProfile.defaultSemester = 'I';
+    const coordDoc = createDocumentByType('zbiorcze_efekty', coordProfile);
+    if (coordDoc.type !== 'zbiorcze_efekty') throw new Error('Nieoczekiwany typ');
+    coordDoc.subjectOrStage = 'Matematyka';
+
+    const batch1 = classifyCoordinatorCardBatch(coordDoc, [parsed1.pkg]);
+    expect(batch1.autoAddedEntries).toHaveLength(2);
+    expect(batch1.conflicts).toHaveLength(0);
+    // Posortowane alfabetycznie według klas: 2A przed 10A
+    expect(batch1.autoAddedEntries.map((e) => e.card.className)).toEqual(['2A', '10A']);
+
+    const merged1 = applyCoordinatorBatchDecisions([], batch1, {});
+    coordDoc.receivedSubjectCards = merged1.entries;
+
+    // Nauczyciel poprawia ocenę ndst i wnioski w klasie 10A i wysyła paczkę ponownie
+    const updated10A = { ...card10A, failingGradesCount: '3', futureConclusions: 'Więcej ćwiczeń z algebry.' };
+    const payload2 = buildCoordinatorPackagePayload(teacherProfile, [updated10A, card2A], {
+      subjectFilter: 'Matematyka',
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'I',
+    });
+    const parsed2 = validateAndParseCoordinatorPackageJson(JSON.stringify(payload2));
+    if (!parsed2.ok) throw new Error('Parse error');
+
+    const batch2 = classifyCoordinatorCardBatch(coordDoc, [parsed2.pkg]);
+    expect(batch2.unchangedCount).toBe(1);
+    expect(batch2.conflicts).toHaveLength(1);
+    expect(batch2.conflicts[0]?.changes.map((c) => c.field)).toContain('failingGradesCount');
+    expect(batch2.conflicts[0]?.changes.map((c) => c.field)).toContain('futureConclusions');
+
+    const conflictKey = batch2.conflicts[0]!.key;
+    const merged2 = applyCoordinatorBatchDecisions(coordDoc.receivedSubjectCards, batch2, {
+      [conflictKey]: 'incoming',
+    });
+    expect(merged2.updatedCount).toBe(1);
+    coordDoc.receivedSubjectCards = merged2.entries;
+
+    // Własna karta koordynatora w tej samej sesji (klasa 4B)
+    const ownCard = createDocumentByType('efekty_nauczania', coordProfile);
+    if (ownCard.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+    ownCard.className = '4B';
+    ownCard.subject = 'Matematyka';
+    ownCard.semester = 'I';
+
+    const aggCombined = aggregateIntoCoordinatorDocWithStats([ownCard, coordDoc], coordDoc, {
+      includeOwnSessionCards: true,
+    });
+    expect(aggCombined.cardsCount).toBe(3);
+    expect(aggCombined.receivedCardsCount).toBe(2);
+    expect(aggCombined.ownCardsCount).toBe(1);
+    expect(aggCombined.doc.rows.map((r) => r.className)).toEqual(['2A', '4B', '10A']);
+    expect(aggCombined.mergedDuplicatesCount).toBeGreaterThanOrEqual(1);
+
+    const aggReceivedOnly = aggregateIntoCoordinatorDocWithStats([ownCard, coordDoc], coordDoc, {
+      includeOwnSessionCards: false,
+    });
+    expect(aggReceivedOnly.cardsCount).toBe(2);
+    expect(aggReceivedOnly.ownCardsCount).toBe(0);
+    expect(aggReceivedOnly.doc.rows.map((r) => r.className)).toEqual(['2A', '10A']);
+
+    const cleared = clearDocumentFields(coordDoc, coordProfile);
+    if (cleared.type !== 'zbiorcze_efekty') throw new Error('Nieoczekiwany typ');
+    expect(cleared.receivedSubjectCards).toEqual([]);
+  });
+
+  it('uwzględnia zmianę liczby receivedSubjectCards w Nadzorze oraz czyści je przy przenoszeniu na nowy rok', () => {
+    const profile = createDefaultProfile();
+    profile.schoolYear = '2026/2027';
+    const docPrev = createDocumentByType('zbiorcze_efekty', profile);
+    const docNext = createDocumentByType('zbiorcze_efekty', profile);
+    const card = createDocumentByType('efekty_nauczania', profile);
+    if (
+      docPrev.type !== 'zbiorcze_efekty' ||
+      docNext.type !== 'zbiorcze_efekty' ||
+      card.type !== 'efekty_nauczania'
+    ) {
+      throw new Error('Nieoczekiwany typ');
+    }
+    docNext.id = docPrev.id;
+    docNext.receivedSubjectCards = [
+      {
+        id: 'entry-1',
+        senderKey: 's1',
+        senderName: 'Nauczyciel 1',
+        exportedAt: '2026-12-10T10:00:00.000Z',
+        importedAt: '2026-12-11T10:00:00.000Z',
+        card,
+      },
+    ];
+
+    const diffs = compareDocumentFields(docPrev, docNext);
+    expect(diffs.some((d) => d.field === 'receivedSubjectCards')).toBe(true);
+
+    const cleanRolled = cloneDocumentsForNewSchoolYear(
+      [docNext],
+      {
+        targetYear: '2027/2028',
+        targetSemester: 'I',
+        mode: 'clean_base',
+        carryOverConclusions: false,
+      },
+      profile
+    );
+    const rolledCoord = cleanRolled[0];
+    expect(rolledCoord?.type).toBe('zbiorcze_efekty');
+    if (rolledCoord?.type === 'zbiorcze_efekty') {
+      expect(rolledCoord.receivedSubjectCards).toEqual([]);
+    }
   });
 });

@@ -375,7 +375,7 @@ function formatDiffValue(value: string | boolean | undefined): string {
   return trimmed || '—';
 }
 
-function compareDocumentFields(prev: ReportDocument, next: ReportDocument): FieldDiff[] {
+export function compareDocumentFields(prev: ReportDocument, next: ReportDocument): FieldDiff[] {
   const diffs: FieldDiff[] = [];
   const pushIfChanged = (
     field: string,
@@ -537,6 +537,16 @@ function compareDocumentFields(prev: ReportDocument, next: ReportDocument): Fiel
     pushIfChanged('preventiveProgram', 'Program wychowawczo-profilaktyczny', prev.preventiveProgram, next.preventiveProgram);
     pushIfChanged('previousConclusionsStatus', 'Wnioski z ubiegłego roku', prev.previousConclusionsStatus, next.previousConclusionsStatus);
     pushIfChanged('futureConclusions', 'Wnioski do dalszej pracy', prev.futureConclusions, next.futureConclusions);
+    const prevReceivedCount = prev.receivedSubjectCards?.length ?? 0;
+    const nextReceivedCount = next.receivedSubjectCards?.length ?? 0;
+    if (prevReceivedCount !== nextReceivedCount) {
+      pushIfChanged(
+        'receivedSubjectCards',
+        'Otrzymane karty przedmiotowe nauczycieli',
+        String(prevReceivedCount),
+        String(nextReceivedCount)
+      );
+    }
   } else if (
     prev.type === 'protokol_rady_pedagogicznej' &&
     next.type === 'protokol_rady_pedagogicznej'

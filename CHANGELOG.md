@@ -4,6 +4,18 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.11] — grudzień 2026
+
+**Wysyłanie sprawozdań przedmiotowych od nauczycieli do koordynatora**
+
+Dodano obieg przekazywania kart efektów nauczania od nauczycieli do koordynatora zespołu w trybie offline (paczka JSON) z importem, podglądem różnic i agregacją bezpośrednio w formularzu `Zbiorcze sprawozdanie koordynatora`.
+
+- **Eksport nauczyciela dla koordynatora:** Dodano funkcję `buildCoordinatorPackagePayload` / `exportCoordinatorPackageAsJson` w `src/utils/coordinatorSync.ts`, przycisk **„Wyślij do koordynatora”** w `src/components/DocumentSidebar.tsx` oraz okno `src/components/ExportCoordinatorModal.tsx` z wyborem przedmiotu, semestru, roku szkolnego i listy kart efektów nauczania.
+- **Odbiór i porównywanie kart u koordynatora:** Rozszerzono `ZbiorczeEfektyDoc` o `receivedSubjectCards`, dodano sekcję **„Karty przedmiotowe otrzymane od nauczycieli”** w `src/components/forms/ZbiorczeEfektyForm.tsx` (wieloplikowy import JSON z walidacją i obsługą awaryjną paczek nadzoru, podgląd szczegółów karty, usuwanie, przełącznik łączenia z własnymi kartami sesji) oraz modal porównywania zmian `src/components/CoordinatorDiffModal.tsx` wykrywający poprawione karty wysłane ponownie przez tego samego nauczyciela.
+- **Walidacja, agregacja i testy:** Rozszerzono `validateAndParseCoordinatorPackageJson` i sanitizację `receivedSubjectCards` w `src/utils/storage.ts`, łączną agregację bez duplikatów w `src/utils/documentFactory.ts`, obsługę różnic w `src/utils/supervision.ts` oraz rozbudowano testy Vitest i `jsdom` do **111 scenariuszy** w 7 plikach testowych.
+
+---
+
 ## [1.8.10] — grudzień 2026
 
 **Nowy wzór dokumentu: Opinia o funkcjonowaniu ucznia w szkole**

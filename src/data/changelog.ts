@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.10';
+export const APP_VERSION = '1.8.11';
 export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.11',
+    date: 'grudzień 2026',
+    title: 'Wysyłanie sprawozdań przedmiotowych od nauczycieli do koordynatora',
+    summary:
+      'Dodano kompletny obieg offline pomiędzy nauczycielami przedmiotów a koordynatorem zespołu: nauczyciel eksportuje wybrane karty efektów nauczania do paczki JSON z wyborem przedmiotu, semestru i roku, a koordynator wczytuje je bezpośrednio do Zbiorczego sprawozdania koordynatora z listą otrzymanych kart, porównaniem zmian i zbiorczym przeliczeniem tabeli.',
+    changes: [
+      'Dodano przycisk „Wyślij do koordynatora” w panelu bocznym Kreatora oraz dedykowane okno (ExportCoordinatorModal) z filtrowaniem kart efektów nauczania według przedmiotu, semestru (I / II / cały rok) i roku szkolnego oraz podpisem profilu nadawcy.',
+      'Rozszerzono Zbiorcze sprawozdanie koordynatora (ZbiorczeEfektyForm) o sekcję „Karty przedmiotowe otrzymane od nauczycieli” umożliwiającą wieloplikowy import paczek JSON (oraz awaryjnie paczek nadzoru zawierających karty efektów) bezpośrednio do wybranego sprawozdania zbiorczego, bez zaśmiecania listy własnych dokumentów koordynatora.',
+      'Zaimplementowano podgląd szczegółów i usuwanie otrzymanych kart (w tym ostrzeżenia o rozbieżności roku, semestru lub przedmiotu), opcję łącznego zaczytywania z własnymi kartami sesji bez duplikatów oraz automatyczne wykrywanie poprawek od tego samego nauczyciela z oknem porównania zmian (CoordinatorDiffModal).',
+      'Rozszerzono sanitizację kopii zapasowych IndexedDB/JSON, czyszczenie karty, przenoszenie na nowy rok oraz porównywanie zmian w Nadzorze dyrektora o pole otrzymanych kart; rozbudowano testy automatyczne Vitest i jsdom do 111 scenariuszy.',
+    ],
+  },
   {
     version: '1.8.10',
     date: 'grudzień 2026',

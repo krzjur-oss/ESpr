@@ -9,6 +9,7 @@ import {
   Lock,
   Printer,
   Search,
+  Send,
   ShieldCheck,
   Trash2,
   Unlock,
@@ -65,6 +66,7 @@ interface DocumentSidebarProps {
   onToggleDocumentLock: (id: string) => void;
   onRequestDeleteDocument: (doc: ReportDocument) => void;
   onOpenNewYearModal: () => void;
+  onOpenCoordinatorExport: () => void;
   onOpenSupervisionExport: () => void;
 }
 
@@ -99,6 +101,7 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
   onToggleDocumentLock,
   onRequestDeleteDocument,
   onOpenNewYearModal,
+  onOpenCoordinatorExport,
   onOpenSupervisionExport,
 }) => {
   const [showNewMenu, setShowNewMenu] = useState(false);
@@ -261,6 +264,14 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
             >
               <CalendarArrowUp className="w-3.5 h-3.5 text-blue-900 shrink-0" />
               <span>Przenieś karty na nowy rok</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenCoordinatorExport}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5 text-blue-900 shrink-0" />
+              <span>Wyślij do koordynatora</span>
             </button>
             <button
               type="button"

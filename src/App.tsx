@@ -165,6 +165,11 @@ const ExportSupervisionModal = lazy(() =>
     default: m.ExportSupervisionModal,
   }))
 );
+const ExportCoordinatorModal = lazy(() =>
+  import('./components/ExportCoordinatorModal').then((m) => ({
+    default: m.ExportCoordinatorModal,
+  }))
+);
 const SupervisionDiffModal = lazy(() =>
   import('./components/SupervisionDiffModal').then((m) => ({
     default: m.SupervisionDiffModal,
@@ -225,6 +230,7 @@ export default function App() {
   const [sharePhrasesModalMode, setSharePhrasesModalMode] =
     useState<SharePhrasesModalMode | null>(null);
   const [exportSupervisionOpen, setExportSupervisionOpen] = useState(false);
+  const [exportCoordinatorOpen, setExportCoordinatorOpen] = useState(false);
   const [diffQueue, setDiffQueue] = useState<PackageDiffResult[]>([]);
   const diffQueueRef = useRef(diffQueue);
   diffQueueRef.current = diffQueue;
@@ -1581,7 +1587,8 @@ export default function App() {
               pendingSupervisionBatch !== null ||
               diffQueue.length > 0 ||
               rolloverOpen ||
-              exportSupervisionOpen
+              exportSupervisionOpen ||
+              exportCoordinatorOpen
             ? 'Zamknij lub zakończ otwarte okno importu, eksportu lub potwierdzenia przed przeładowaniem.'
             : null;
 
@@ -2180,6 +2187,7 @@ export default function App() {
                 }
               }}
               onOpenNewYearModal={() => setRolloverOpen(true)}
+              onOpenCoordinatorExport={() => setExportCoordinatorOpen(true)}
               onOpenSupervisionExport={() => setExportSupervisionOpen(true)}
             />
 
@@ -2658,6 +2666,22 @@ export default function App() {
             availableYears={availableYears}
             defaultYearFilter={yearFilter}
             onClose={() => setExportSupervisionOpen(false)}
+            onUpdateProfileName={(fullName) =>
+              updateProfile({ ...state.profile, fullName })
+            }
+          />
+        </Suspense>
+      )}
+
+      {exportCoordinatorOpen && (
+        <Suspense fallback={null}>
+          <ExportCoordinatorModal
+            isOpen={true}
+            profile={state.profile}
+            documents={state.documents}
+            availableYears={availableYears}
+            defaultYearFilter={yearFilter}
+            onClose={() => setExportCoordinatorOpen(false)}
             onUpdateProfileName={(fullName) =>
               updateProfile({ ...state.profile, fullName })
             }

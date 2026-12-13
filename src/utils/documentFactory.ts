@@ -348,6 +348,7 @@ export function createZbiorczeEfektyDoc(
         notes: '',
       },
     ],
+    receivedSubjectCards: [],
     earlyEdWeakAreas: '',
     earlyEdStrongAreas: '',
     achievements: '',
@@ -808,6 +809,7 @@ export function clearDocumentFields(doc: ReportDocument, profile: TeacherProfile
             notes: '',
           },
         ],
+        receivedSubjectCards: [],
         earlyEdWeakAreas: '',
         earlyEdStrongAreas: '',
         achievements: '',
@@ -1021,6 +1023,7 @@ export function cloneDocumentsForNewSchoolYear(
           excellentCount: '0',
           notes: '',
         }));
+        clone.receivedSubjectCards = [];
         clone.earlyEdWeakAreas = '';
         clone.earlyEdStrongAreas = '';
         clone.achievements = '';
@@ -1029,6 +1032,15 @@ export function cloneDocumentsForNewSchoolYear(
         clone.previousConclusionsStatus =
           options.carryOverConclusions && prevFuture ? prevFuture : '';
         clone.futureConclusions = '';
+      } else if (Array.isArray(clone.receivedSubjectCards)) {
+        clone.receivedSubjectCards = clone.receivedSubjectCards.map((entry) => ({
+          ...entry,
+          id: createId(),
+          card: {
+            ...entry.card,
+            id: createId(),
+          },
+        }));
       }
       return clone;
     }
@@ -1190,6 +1202,61 @@ export function getMatchingSubjectCardsForCoordinator(
   });
 }
 
+function buildCoordinatorDedupKey(card: EfektyNauczaniaDoc): string {
+  const norm = (val: string) => val.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pl-PL');
+  return [
+    norm(card.schoolYear),
+    card.semester,
+    norm(card.className),
+    norm(card.subject),
+    norm(card.teacherName),
+  ].join('::');
+}
+
+export interface CoordinatorAggregateOptions {
+  includeOwnSessionCards?: boolean;
+}
+
+export function getCombinedSubjectCardsForCoordinator(
+  allDocs: ReportDocument[],
+  target: ZbiorczeEfektyDoc,
+  options?: CoordinatorAggregateOptions
+): {
+  cards: EfektyNauczaniaDoc[];
+  receivedCardsCount: number;
+  ownCardsCount: number;
+} {
+  const includeOwn = options?.includeOwnSessionCards ?? true;
+  const receivedCards = (target.receivedSubjectCards ?? []).map((entry) => entry.card);
+  const ownCards = includeOwn ? getMatchingSubjectCardsForCoordinator(allDocs, target) : [];
+
+  const combined: EfektyNauczaniaDoc[] = [];
+  const receivedKeys = new Set<string>();
+  const receivedIds = new Set<string>();
+
+  for (const card of receivedCards) {
+    receivedIds.add(card.id);
+    receivedKeys.add(buildCoordinatorDedupKey(card));
+    combined.push(card);
+  }
+
+  let usedOwnCardsCount = 0;
+  for (const card of ownCards) {
+    const key = buildCoordinatorDedupKey(card);
+    if (receivedIds.has(card.id) || receivedKeys.has(key)) {
+      continue;
+    }
+    combined.push(card);
+    usedOwnCardsCount += 1;
+  }
+
+  return {
+    cards: combined,
+    receivedCardsCount: receivedCards.length,
+    ownCardsCount: usedOwnCardsCount,
+  };
+}
+
 const LEADING_BULLET_REGEX = /^(?:[•●◦▪▫‣⁃\-–—*]+\s*)+/;
 
 function cleanEntryLineDisplay(rawLine: string): string {
@@ -1275,19 +1342,28 @@ function mergeCardFieldLines(
 export interface CoordinatorAggregationResult {
   doc: ZbiorczeEfektyDoc;
   cardsCount: number;
+  receivedCardsCount: number;
+  ownCardsCount: number;
   mergedDuplicatesCount: number;
 }
 
 export function aggregateIntoCoordinatorDocWithStats(
   allDocs: ReportDocument[],
-  target: ZbiorczeEfektyDoc
+  target: ZbiorczeEfektyDoc,
+  options?: CoordinatorAggregateOptions
 ): CoordinatorAggregationResult {
-  const matchingCards = getMatchingSubjectCardsForCoordinator(allDocs, target);
+  const {
+    cards: matchingCards,
+    receivedCardsCount,
+    ownCardsCount,
+  } = getCombinedSubjectCardsForCoordinator(allDocs, target, options);
 
   if (matchingCards.length === 0) {
     return {
       doc: target,
       cardsCount: 0,
+      receivedCardsCount: 0,
+      ownCardsCount: 0,
       mergedDuplicatesCount: 0,
     };
   }
@@ -1344,15 +1420,18 @@ export function aggregateIntoCoordinatorDocWithStats(
       futureConclusions: futureConclusionsMerged.text || target.futureConclusions,
     },
     cardsCount: matchingCards.length,
+    receivedCardsCount,
+    ownCardsCount,
     mergedDuplicatesCount,
   };
 }
 
 export function aggregateIntoCoordinatorDoc(
   allDocs: ReportDocument[],
-  target: ZbiorczeEfektyDoc
+  target: ZbiorczeEfektyDoc,
+  options?: CoordinatorAggregateOptions
 ): ZbiorczeEfektyDoc {
-  return aggregateIntoCoordinatorDocWithStats(allDocs, target).doc;
+  return aggregateIntoCoordinatorDocWithStats(allDocs, target, options).doc;
 }
 
 export function createInitialAppState(): AppState {

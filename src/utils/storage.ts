@@ -20,6 +20,7 @@ import {
   ProtokolAgendaPoint,
   ProtokolAttachmentRow,
   ProtokolRadyPedagogicznejDoc,
+  ReceivedSubjectCardEntry,
   ReportDocument,
   SPECIALIST_ROLE_LABELS,
   SemesterType,
@@ -471,6 +472,66 @@ function sanitizeProtokolAttachments(
     });
 }
 
+const MAX_RECEIVED_COORDINATOR_CARDS = 200;
+
+function sanitizeReceivedSubjectCards(
+  raw: unknown,
+  fallbackProfile: TeacherProfile,
+  stats?: SanitizeStats
+): ReceivedSubjectCardEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const seenEntryIds = new Set<string>();
+  const seenCardIds = new Set<string>();
+  const result: ReceivedSubjectCardEntry[] = [];
+  const nowFallback = new Date().toISOString();
+
+  for (const item of raw) {
+    if (result.length >= MAX_RECEIVED_COORDINATOR_CARDS) {
+      if (stats) stats.droppedArrayItemsCount += 1;
+      continue;
+    }
+    if (!isPlainObject(item) || !isPlainObject(item.card) || item.card.type !== 'efekty_nauczania') {
+      if (stats) stats.droppedArrayItemsCount += 1;
+      continue;
+    }
+
+    const sanitizedCard = sanitizeSingleDocument(item.card, fallbackProfile, seenCardIds, stats);
+    if (!sanitizedCard || sanitizedCard.type !== 'efekty_nauczania') {
+      if (stats) stats.droppedArrayItemsCount += 1;
+      continue;
+    }
+
+    let id =
+      typeof item.id === 'string' && item.id.trim()
+        ? item.id.trim().slice(0, MAX_SHORT_LENGTH)
+        : createId();
+    if (seenEntryIds.has(id)) id = createId();
+    seenEntryIds.add(id);
+
+    const senderName =
+      asStr(item.senderName, '', MAX_SHORT_LENGTH, stats).trim() ||
+      sanitizedCard.teacherName.trim();
+    const rawSenderKey = asStr(item.senderKey, '', MAX_SHORT_LENGTH, stats).trim();
+    const senderKey = rawSenderKey || buildTeacherKey(fallbackProfile, [sanitizedCard]);
+    const sourcePackageId =
+      typeof item.sourcePackageId === 'string' && item.sourcePackageId.trim()
+        ? item.sourcePackageId.trim().slice(0, MAX_SHORT_LENGTH)
+        : undefined;
+
+    result.push({
+      id,
+      senderKey,
+      senderName,
+      exportedAt: sanitizeIsoDate(item.exportedAt, nowFallback),
+      importedAt: sanitizeIsoDate(item.importedAt, nowFallback),
+      ...(sourcePackageId ? { sourcePackageId } : {}),
+      card: sanitizedCard,
+    });
+  }
+
+  return result;
+}
+
 function sanitizeSingleDocument(
   raw: unknown,
   fallbackProfile: TeacherProfile,
@@ -573,6 +634,11 @@ function sanitizeSingleDocument(
         subjectOrStage: str(raw.subjectOrStage, def.subjectOrStage, MAX_SHORT_LENGTH),
         mode: coordinatorMode,
         rows: sanitizeZbiorczeRows(raw.rows, def.rows, stats),
+        receivedSubjectCards: sanitizeReceivedSubjectCards(
+          raw.receivedSubjectCards,
+          fallbackProfile,
+          stats
+        ),
         earlyEdWeakAreas: str(raw.earlyEdWeakAreas, def.earlyEdWeakAreas),
         earlyEdStrongAreas: str(raw.earlyEdStrongAreas, def.earlyEdStrongAreas),
         achievements: str(raw.achievements, def.achievements),
@@ -2772,6 +2838,13 @@ export function validateAndParseImportedJson(jsonText: string):
           'To jest paczka sprawozdań dla dyrektora. Zaimportuj ją w panelu „Nadzór dyrektora”.',
       };
     }
+    if (data.kind === 'coordinator_subject_package') {
+      return {
+        ok: false,
+        error:
+          'To jest paczka kart przedmiotowych dla koordynatora. Wczytaj ją bezpośrednio wewnątrz „Zbiorczego sprawozdania koordynatora”.',
+      };
+    }
     if (data.kind !== undefined && data.kind !== 'full_backup') {
       return { ok: false, error: 'Nieznany typ pliku kopii JSON.' };
     }
@@ -2990,6 +3063,13 @@ export function validateAndParseSupervisionPackageJson(jsonText: string):
           'To jest plik bazy wniosków i szablonów, a nie paczka sprawozdań nauczyciela do nadzoru.',
       };
     }
+    if (raw.kind === 'coordinator_subject_package') {
+      return {
+        ok: false,
+        error:
+          'To jest paczka kart przedmiotowych dla koordynatora. Wczytaj ją w „Zbiorczym sprawozdaniu koordynatora”.',
+      };
+    }
     if (
       raw.kind !== undefined &&
       raw.kind !== 'supervision_package' &&
@@ -3113,6 +3193,193 @@ export function validateAndParseSupervisionPackageJson(jsonText: string):
   }
 }
 
+export interface ParsedCoordinatorPackage {
+  packageId: string;
+  teacherKey: string;
+  teacherName: string;
+  exportedAt: string;
+  subjectFilter: string;
+  schoolYearFilter: string;
+  semesterFilter: 'all' | SemesterType;
+  teacherProfileSnapshot: TeacherProfile;
+  cards: EfektyNauczaniaDoc[];
+}
+
+export function validateAndParseCoordinatorPackageJson(jsonText: string):
+  | {
+      ok: true;
+      pkg: ParsedCoordinatorPackage;
+      sourceKind: 'coordinator_subject_package' | 'supervision_package' | 'full_backup';
+      warnings?: string[];
+      truncatedFieldsCount?: number;
+    }
+  | {
+      ok: false;
+      error: string;
+    } {
+  if (typeof jsonText !== 'string' || jsonText.trim().length === 0) {
+    return { ok: false, error: 'Wybrany plik paczki dla koordynatora jest pusty.' };
+  }
+  if (jsonText.length > MAX_IMPORT_JSON_CHARS) {
+    return {
+      ok: false,
+      error: `Plik paczki dla koordynatora przekracza dopuszczalny limit rozmiaru (${MAX_IMPORT_FILE_MIB} MiB).`,
+    };
+  }
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(jsonText);
+  } catch {
+    return {
+      ok: false,
+      error: 'Nie udało się odczytać pliku JSON. Sprawdź, czy plik nie jest uszkodzony.',
+    };
+  }
+
+  try {
+    if (!isPlainObject(raw)) {
+      return { ok: false, error: 'Wybrany plik nie zawiera prawidłowego obiektu JSON.' };
+    }
+    if (raw.app !== undefined && raw.app !== 'E-Sprawozdania') {
+      return {
+        ok: false,
+        error: 'Wybrany plik nie pochodzi z aplikacji E-Sprawozdania.',
+      };
+    }
+    if (raw.kind === 'phrases_bundle') {
+      return {
+        ok: false,
+        error:
+          'To jest plik bazy wniosków i szablonów, a nie paczka kart przedmiotowych dla koordynatora.',
+      };
+    }
+    if (
+      raw.kind !== undefined &&
+      raw.kind !== 'coordinator_subject_package' &&
+      raw.kind !== 'supervision_package' &&
+      raw.kind !== 'full_backup'
+    ) {
+      return { ok: false, error: 'Nieznany typ pliku JSON.' };
+    }
+    if (
+      raw.version !== undefined &&
+      (typeof raw.version !== 'number' || !Number.isFinite(raw.version) || raw.version < 1)
+    ) {
+      return { ok: false, error: 'Plik zawiera nieprawidłowy numer wersji.' };
+    }
+    if (typeof raw.version === 'number' && raw.version > MAX_SUPPORTED_BACKUP_VERSION) {
+      return {
+        ok: false,
+        error: `Paczka pochodzi z nowszej, nieobsługiwanej wersji formatu danych (wersja ${raw.version}; maksymalna obsługiwana: ${MAX_SUPPORTED_BACKUP_VERSION}).`,
+      };
+    }
+
+    const isCoordinatorKind = raw.kind === 'coordinator_subject_package';
+    const isSupervisionKind = raw.kind === 'supervision_package';
+    const rawProfile =
+      isCoordinatorKind || isSupervisionKind ? raw.teacherProfileSnapshot : raw.profile;
+
+    if (!isPlainObject(rawProfile)) {
+      return {
+        ok: false,
+        error:
+          'Plik nie zawiera podpisu profilu nauczyciela. Poproś nauczyciela o eksport paczki przyciskiem „Wyślij do koordynatora”.',
+      };
+    }
+
+    if (!Array.isArray(raw.documents)) {
+      return { ok: false, error: 'Plik nie zawiera listy sprawozdań (documents).' };
+    }
+    if (raw.documents.some((doc) => !isValidReportDocument(doc))) {
+      return {
+        ok: false,
+        error: 'Wskazana paczka zawiera dokument o nieprawidłowym typie lub strukturze.',
+      };
+    }
+    if (findDuplicateExplicitId(raw.documents)) {
+      return {
+        ok: false,
+        error: 'Wykryto zduplikowane identyfikatory dokumentów w paczce.',
+      };
+    }
+
+    const sanitizeStats = createSanitizeStats();
+    const profile = sanitizeProfile(rawProfile as Partial<TeacherProfile>, sanitizeStats);
+    const validDocs = sanitizeDocuments(raw.documents, profile, sanitizeStats);
+    const subjectCards = validDocs.filter(
+      (doc): doc is EfektyNauczaniaDoc => doc.type === 'efekty_nauczania'
+    );
+
+    if (subjectCards.length === 0) {
+      return {
+        ok: false,
+        error:
+          'Wskazany plik nie zawiera żadnych kart efektów nauczania do przekazania koordynatorowi.',
+      };
+    }
+
+    const teacherKey =
+      typeof raw.teacherKey === 'string' && raw.teacherKey.trim()
+        ? raw.teacherKey.trim().slice(0, MAX_SHORT_LENGTH)
+        : buildTeacherKey(profile, subjectCards);
+
+    const teacherName =
+      profile.fullName.trim() ||
+      subjectCards.map((c) => c.teacherName.trim()).find((n) => n.length > 0) ||
+      '';
+
+    const semesterFilter: 'all' | SemesterType =
+      raw.semesterFilter === 'I' || raw.semesterFilter === 'II' ? raw.semesterFilter : 'all';
+    const nowFallback = new Date().toISOString();
+
+    const pkg: ParsedCoordinatorPackage = {
+      packageId:
+        typeof raw.packageId === 'string' && raw.packageId.trim()
+          ? raw.packageId.trim().slice(0, MAX_SHORT_LENGTH)
+          : createId(),
+      teacherKey,
+      teacherName: teacherName.trim().slice(0, MAX_SHORT_LENGTH),
+      exportedAt: sanitizeIsoDate(raw.exportedAt, nowFallback),
+      subjectFilter:
+        typeof raw.subjectFilter === 'string' && raw.subjectFilter.trim()
+          ? raw.subjectFilter.trim().slice(0, MAX_SHORT_LENGTH)
+          : 'all',
+      schoolYearFilter:
+        typeof raw.schoolYearFilter === 'string' && raw.schoolYearFilter.trim()
+          ? raw.schoolYearFilter.trim().slice(0, 64)
+          : 'all',
+      semesterFilter,
+      teacherProfileSnapshot: profile,
+      cards: subjectCards,
+    };
+
+    const summary = summarizeSanitizeWarnings(sanitizeStats);
+
+    return {
+      ok: true,
+      pkg,
+      sourceKind: isCoordinatorKind
+        ? 'coordinator_subject_package'
+        : isSupervisionKind
+          ? 'supervision_package'
+          : 'full_backup',
+      ...(summary.warnings.length > 0 ? { warnings: summary.warnings } : {}),
+      ...(summary.truncatedFieldsCount > 0
+        ? { truncatedFieldsCount: summary.truncatedFieldsCount }
+        : {}),
+    };
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.error('validateAndParseCoordinatorPackageJson processing error:', err);
+    }
+    return {
+      ok: false,
+      error: 'Nie udało się przetworzyć paczki dla koordynatora.',
+    };
+  }
+}
+
 export type PhrasesExportScope = 'all' | 'wnioski' | 'szablony';
 
 export interface SharedPhrasesBundle {
@@ -3197,6 +3464,13 @@ export function validateAndParseSharedPhrasesJson(jsonText: string):
         ok: false,
         error:
           'To jest paczka sprawozdań dla dyrektora, a nie pakiet wniosków i szablonów.',
+      };
+    }
+    if (data.kind === 'coordinator_subject_package') {
+      return {
+        ok: false,
+        error:
+          'To jest paczka kart przedmiotowych dla koordynatora, a nie pakiet wniosków i szablonów.',
       };
     }
     if (
