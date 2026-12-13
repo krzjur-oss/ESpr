@@ -112,46 +112,89 @@ function parseZip64SizesFromExtra(
   extraLen: number,
   compSize: number,
   uncompSize: number,
-  localOffset: number
+  localOffset: number,
+  isLocalHeader = false
 ): { compSize: number; uncompSize: number; localOffset: number } | null {
   const needUncomp = uncompSize === 0xffffffff;
   const needComp = compSize === 0xffffffff;
-  const needOff = localOffset === 0xffffffff;
-  if (!needUncomp && !needComp && !needOff) {
-    return { compSize, uncompSize, localOffset };
-  }
+  const needOff = !isLocalHeader && localOffset === 0xffffffff;
 
   let cursor = extraOffset;
   const end = extraOffset + extraLen;
-  while (cursor + 4 <= end) {
+  let foundZip64Extra = false;
+  let result = { compSize, uncompSize, localOffset };
+
+  while (cursor < end) {
+    if (cursor + 4 > end) return null;
     const headerId = readU16(bytes, cursor);
     const dataSize = readU16(bytes, cursor + 2);
     const dataStart = cursor + 4;
-    if (dataStart + dataSize > end) return null;
+    const dataEnd = dataStart + dataSize;
+    if (dataEnd > end) return null;
+
     if (headerId === 0x0001) {
+      if (foundZip64Extra) return null;
+      foundZip64Extra = true;
+
       let ptr = dataStart;
       let nextUncomp = uncompSize;
       let nextComp = compSize;
       let nextOff = localOffset;
       if (needUncomp) {
-        if (ptr + 8 > dataStart + dataSize) return null;
+        if (ptr + 8 > dataEnd) return null;
         nextUncomp = readU64Safe(bytes, ptr);
         ptr += 8;
       }
       if (needComp) {
-        if (ptr + 8 > dataStart + dataSize) return null;
+        if (ptr + 8 > dataEnd) return null;
         nextComp = readU64Safe(bytes, ptr);
         ptr += 8;
       }
       if (needOff) {
-        if (ptr + 8 > dataStart + dataSize) return null;
+        if (ptr + 8 > dataEnd) return null;
         nextOff = readU64Safe(bytes, ptr);
+        ptr += 8;
       }
-      return { compSize: nextComp, uncompSize: nextUncomp, localOffset: nextOff };
+
+      if (!needUncomp && !needComp && !needOff) {
+        const validSizes = isLocalHeader
+          ? dataSize === 0 || dataSize === 8 || dataSize === 16
+          : dataSize === 0 ||
+            dataSize === 4 ||
+            dataSize === 8 ||
+            dataSize === 16 ||
+            dataSize === 24 ||
+            dataSize === 28;
+        if (!validSizes) {
+          return null;
+        }
+      } else {
+        const trailingBytes = dataEnd - ptr;
+        if (isLocalHeader) {
+          if (trailingBytes !== 0) {
+            return null;
+          }
+        } else {
+          if (trailingBytes !== 0 && trailingBytes !== 4) {
+            return null;
+          }
+          if (trailingBytes === 4 && readU32(bytes, ptr) !== 0) {
+            return null;
+          }
+        }
+      }
+
+      result = { compSize: nextComp, uncompSize: nextUncomp, localOffset: nextOff };
     }
-    cursor = dataStart + dataSize;
+
+    cursor = dataEnd;
   }
-  return null;
+
+  if ((needUncomp || needComp || needOff) && !foundZip64Extra) {
+    return null;
+  }
+
+  return result;
 }
 
 function inspectZipCentralDirectory(
@@ -193,34 +236,94 @@ function inspectZipCentralDirectory(
   let cdSize = readU32(bytes, eocdPos + 12);
   let cdOffset = readU32(bytes, eocdPos + 16);
 
-  if (diskNum !== 0 || cdStartDisk !== 0 || diskEntries !== totalEntries) {
-    return {
-      ok: false,
-      error: 'Wieloczęściowe lub niespójne archiwa ZIP nie są obsługiwane.',
-    };
-  }
+  const hasZip64Sentinel =
+    diskNum === 0xffff ||
+    cdStartDisk === 0xffff ||
+    diskEntries === 0xffff ||
+    totalEntries === 0xffff ||
+    cdSize === 0xffffffff ||
+    cdOffset === 0xffffffff;
 
-  if (eocdPos >= 20 && readU32(bytes, eocdPos - 20) === 0x07064b50) {
+  const hasZip64Locator = eocdPos >= 20 && readU32(bytes, eocdPos - 20) === 0x07064b50;
+  let cdUpperBound = eocdPos;
+
+  if (hasZip64Locator) {
+    const locatorDisk = readU32(bytes, eocdPos - 16);
     const zip64Offset = readU64Safe(bytes, eocdPos - 12);
+    const totalDisks = readU32(bytes, eocdPos - 4);
+    const zip64HeaderRegionEnd = eocdPos - 20;
+
     if (
-      Number.isSafeInteger(zip64Offset) &&
-      zip64Offset >= 0 &&
-      zip64Offset + 56 <= eocdPos &&
-      readU32(bytes, zip64Offset) === 0x06064b50
+      locatorDisk !== 0 ||
+      totalDisks !== 1 ||
+      !Number.isSafeInteger(zip64Offset) ||
+      zip64Offset < 0 ||
+      zip64Offset + 56 > zip64HeaderRegionEnd ||
+      readU32(bytes, zip64Offset) !== 0x06064b50
     ) {
-      const zDiskEntries = readU64Safe(bytes, zip64Offset + 24);
-      const zTotalEntries = readU64Safe(bytes, zip64Offset + 32);
-      const zCdSize = readU64Safe(bytes, zip64Offset + 40);
-      const zCdOffset = readU64Safe(bytes, zip64Offset + 48);
-      if (zDiskEntries !== zTotalEntries) {
-        return {
-          ok: false,
-          error: 'Wieloczęściowe lub niespójne archiwa ZIP nie są obsługiwane.',
-        };
-      }
-      totalEntries = zTotalEntries;
-      cdSize = zCdSize;
-      cdOffset = zCdOffset;
+      return {
+        ok: false,
+        error: 'Nagłówek lub lokalizator ZIP64 archiwum ZIP jest nieprawidłowy lub niespójny.',
+      };
+    }
+
+    const zip64RecordSize = readU64Safe(bytes, zip64Offset + 4);
+    const zDiskNum = readU32(bytes, zip64Offset + 16);
+    const zCdStartDisk = readU32(bytes, zip64Offset + 20);
+    const zDiskEntries = readU64Safe(bytes, zip64Offset + 24);
+    const zTotalEntries = readU64Safe(bytes, zip64Offset + 32);
+    const zCdSize = readU64Safe(bytes, zip64Offset + 40);
+    const zCdOffset = readU64Safe(bytes, zip64Offset + 48);
+
+    if (
+      !Number.isSafeInteger(zip64RecordSize) ||
+      zip64RecordSize < 44 ||
+      zip64Offset + 12 + zip64RecordSize > zip64HeaderRegionEnd ||
+      zDiskNum !== 0 ||
+      zCdStartDisk !== 0 ||
+      !Number.isSafeInteger(zDiskEntries) ||
+      !Number.isSafeInteger(zTotalEntries) ||
+      !Number.isSafeInteger(zCdSize) ||
+      !Number.isSafeInteger(zCdOffset) ||
+      zDiskEntries !== zTotalEntries
+    ) {
+      return {
+        ok: false,
+        error: 'Wieloczęściowe lub niespójne archiwum ZIP64 nie jest obsługiwane.',
+      };
+    }
+
+    if (
+      (diskNum !== 0 && diskNum !== 0xffff) ||
+      (cdStartDisk !== 0 && cdStartDisk !== 0xffff) ||
+      diskEntries !== totalEntries ||
+      (totalEntries !== 0xffff && totalEntries !== zTotalEntries) ||
+      (cdSize !== 0xffffffff && cdSize !== zCdSize) ||
+      (cdOffset !== 0xffffffff && cdOffset !== zCdOffset)
+    ) {
+      return {
+        ok: false,
+        error: 'Metadane EOCD i ZIP64 w archiwum ZIP są ze sobą sprzeczne.',
+      };
+    }
+
+    totalEntries = zTotalEntries;
+    cdSize = zCdSize;
+    cdOffset = zCdOffset;
+    cdUpperBound = zip64Offset;
+  } else {
+    if (hasZip64Sentinel) {
+      return {
+        ok: false,
+        error: 'Archiwum ZIP64 jest uszkodzone lub niekompletne (brak lokalizatora ZIP64).',
+      };
+    }
+
+    if (diskNum !== 0 || cdStartDisk !== 0 || diskEntries !== totalEntries) {
+      return {
+        ok: false,
+        error: 'Wieloczęściowe lub niespójne archiwa ZIP nie są obsługiwane.',
+      };
     }
   }
 
@@ -243,7 +346,8 @@ function inspectZipCentralDirectory(
     !Number.isSafeInteger(cdSize) ||
     cdOffset < 0 ||
     cdSize <= 0 ||
-    cdOffset + cdSize > eocdPos
+    cdSize < totalEntries * 46 ||
+    cdOffset + cdSize > cdUpperBound
   ) {
     return {
       ok: false,
@@ -333,10 +437,62 @@ function inspectZipCentralDirectory(
       rawUncompSize,
       rawLocalOffset
     );
-    if (!sizes || !Number.isSafeInteger(sizes.uncompSize) || !Number.isSafeInteger(sizes.compSize)) {
+    if (
+      !sizes ||
+      !Number.isSafeInteger(sizes.uncompSize) ||
+      !Number.isSafeInteger(sizes.compSize) ||
+      !Number.isSafeInteger(sizes.localOffset) ||
+      sizes.uncompSize < 0 ||
+      sizes.compSize < 0 ||
+      sizes.localOffset < 0 ||
+      sizes.localOffset >= cdOffset
+    ) {
       return {
         ok: false,
         error: 'Nie udało się odczytać rozmiarów wpisu archiwum ZIP.',
+      };
+    }
+
+    const lfhOffset = sizes.localOffset;
+    if (lfhOffset + 30 > cdOffset || readU32(bytes, lfhOffset) !== 0x04034b50) {
+      return {
+        ok: false,
+        error: 'Lokalny nagłówek wpisu archiwum ZIP jest uszkodzony lub niespójny.',
+      };
+    }
+
+    const lfhCompSize = readU32(bytes, lfhOffset + 18);
+    const lfhUncompSize = readU32(bytes, lfhOffset + 22);
+    const lfhFnLen = readU16(bytes, lfhOffset + 26);
+    const lfhExLen = readU16(bytes, lfhOffset + 28);
+    const lfhExtraOffset = lfhOffset + 30 + lfhFnLen;
+    if (lfhExtraOffset + lfhExLen > cdOffset) {
+      return {
+        ok: false,
+        error: 'Pole dodatkowe lokalnego nagłówka ZIP jest ucięte lub uszkodzone.',
+      };
+    }
+
+    const lfhSizes = parseZip64SizesFromExtra(
+      bytes,
+      lfhExtraOffset,
+      lfhExLen,
+      lfhCompSize,
+      lfhUncompSize,
+      0,
+      true
+    );
+    if (
+      !lfhSizes ||
+      !Number.isSafeInteger(lfhSizes.uncompSize) ||
+      !Number.isSafeInteger(lfhSizes.compSize) ||
+      lfhSizes.uncompSize < 0 ||
+      lfhSizes.compSize < 0 ||
+      lfhSizes.uncompSize > MAX_ZIP_ENTRY_BYTES
+    ) {
+      return {
+        ok: false,
+        error: 'Lokalny nagłówek ZIP64 zawiera nieprawidłowe lub nadmierne rozmiary wpisu.',
       };
     }
 
@@ -663,7 +819,12 @@ export async function extractBackupJsonFromZip(
     }
     seenLocalNames.add(file.name);
 
-    if (typeof file.originalSize === 'number' && file.originalSize > MAX_ZIP_ENTRY_BYTES) {
+    if (
+      typeof file.originalSize === 'number' &&
+      (!Number.isFinite(file.originalSize) ||
+        file.originalSize < 0 ||
+        file.originalSize > MAX_ZIP_ENTRY_BYTES)
+    ) {
       abortWith(
         `Wpis „${file.name}” przekracza maksymalny dopuszczalny rozmiar po dekompresji (${MAX_IMPORT_FILE_MIB} MiB).`
       );

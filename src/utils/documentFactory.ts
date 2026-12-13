@@ -6,6 +6,9 @@ import {
   EfektyNauczaniaDoc,
   KartaInformacyjnaDoc,
   PodsumowanieSpecjalistyDoc,
+  ProtokolAgendaPoint,
+  ProtokolAttachmentRow,
+  ProtokolRadyPedagogicznejDoc,
   ReportDocument,
   SPECIALIST_ROLE_LABELS,
   SemesterType,
@@ -506,6 +509,106 @@ export function createUzasadnienieNdstDoc(
   };
 }
 
+export function buildProtokolTitle(doc: {
+  protocolNumber: string;
+  schoolYear: string;
+  meetingType: string;
+}): string {
+  const nr = doc.protocolNumber.trim();
+  const year = doc.schoolYear.trim();
+  const nrPart = nr && year ? `Protokół nr ${nr}/${year}` : nr ? `Protokół nr ${nr}` : 'Protokół RP';
+  const type = doc.meetingType.trim();
+  return type ? `${nrPart} · z ${type} posiedzenia RP` : `${nrPart} · posiedzenie Rady Pedagogicznej`;
+}
+
+export function createDefaultProtokolAgendaPoints(): ProtokolAgendaPoint[] {
+  return [
+    {
+      id: createId(),
+      title: '',
+      summary: '',
+      hasResolution: true,
+      resolutionNumber: '',
+      resolutionTopic: '',
+      voteFor: '',
+      voteAgainst: '',
+      voteAbstained: '',
+      resolutionAttachmentNo: '2',
+    },
+    {
+      id: createId(),
+      title: '',
+      summary: '',
+      hasResolution: false,
+      resolutionNumber: '',
+      resolutionTopic: '',
+      voteFor: '',
+      voteAgainst: '',
+      voteAbstained: '',
+      resolutionAttachmentNo: '',
+    },
+  ];
+}
+
+export function createDefaultProtokolAttachments(): ProtokolAttachmentRow[] {
+  return [
+    {
+      id: createId(),
+      description: 'Lista obecności członków Rady Pedagogicznej.',
+    },
+    {
+      id: createId(),
+      description: '',
+    },
+  ];
+}
+
+export function createProtokolRadyPedagogicznejDoc(
+  profile: TeacherProfile,
+  schoolYearOverride?: string
+): ProtokolRadyPedagogicznejDoc {
+  const now = new Date().toISOString();
+  const schoolYear = schoolYearOverride ?? profile.schoolYear;
+  const protocolNumber = '';
+  const meetingType = '';
+
+  return {
+    id: createId(),
+    type: 'protokol_rady_pedagogicznej',
+    title: buildProtokolTitle({ protocolNumber, schoolYear, meetingType }),
+    createdAt: now,
+    updatedAt: now,
+    schoolName: profile.schoolName,
+    schoolYear,
+    protocolNumber,
+    meetingType,
+    schoolAddress: '',
+    meetingDate: '',
+    startTime: '',
+    endTime: '',
+    meetingPlace: '',
+    chairpersonName: '',
+    recorderName: profile.fullName,
+    membersCount: '',
+    presentCount: '',
+    absentCount: '',
+    quorumStatus: 'osiagnieto',
+    openingPointTitle: 'Otwarcie zebrania i przyjęcie porządku obrad.',
+    openingAgendaChanges: '',
+    agendaVoteFor: '',
+    agendaVoteAgainst: '',
+    agendaVoteAbstained: '',
+    agendaPoints: createDefaultProtokolAgendaPoints(),
+    freeMotionsTitle: 'Wolne wnioski i podsumowanie obrad.',
+    freeMotionsNotes: '',
+    closingTitle: 'Zakończenie zebrania.',
+    closingTime: '',
+    attachments: createDefaultProtokolAttachments(),
+    signatureDate: profile.signatureDate || getTodayPolishDate(),
+    isLocked: false,
+  };
+}
+
 export function createDocumentByType(
   type: DocumentType,
   profile: TeacherProfile,
@@ -548,6 +651,8 @@ export function createDocumentByType(
         options?.classificationPeriod ?? 'srodroczne',
         options?.schoolYear
       );
+    case 'protokol_rady_pedagogicznej':
+      return createProtokolRadyPedagogicznejDoc(profile, options?.schoolYear);
   }
 }
 
@@ -718,6 +823,36 @@ export function clearDocumentFields(doc: ReportDocument, profile: TeacherProfile
         nextSemesterActions: [],
         nextSemesterOtherText: '',
       };
+
+    case 'protokol_rady_pedagogicznej':
+      return {
+        ...doc,
+        updatedAt: now,
+        isLocked: false,
+        title: buildProtokolTitle({
+          protocolNumber: '',
+          schoolYear: doc.schoolYear,
+          meetingType: doc.meetingType,
+        }),
+        protocolNumber: '',
+        meetingDate: '',
+        startTime: '',
+        endTime: '',
+        presentCount: '',
+        absentCount: '',
+        quorumStatus: 'osiagnieto',
+        openingPointTitle: doc.openingPointTitle || 'Otwarcie zebrania i przyjęcie porządku obrad.',
+        openingAgendaChanges: '',
+        agendaVoteFor: '',
+        agendaVoteAgainst: '',
+        agendaVoteAbstained: '',
+        agendaPoints: createDefaultProtokolAgendaPoints(),
+        freeMotionsTitle: doc.freeMotionsTitle || 'Wolne wnioski i podsumowanie obrad.',
+        freeMotionsNotes: '',
+        closingTitle: doc.closingTitle || 'Zakończenie zebrania.',
+        closingTime: '',
+        attachments: createDefaultProtokolAttachments(),
+      };
   }
 }
 
@@ -853,32 +988,57 @@ export function cloneDocumentsForNewSchoolYear(
       return clone;
     }
 
-    // uzasadnienie_ndst
-    const nextPeriod: ClassificationPeriod =
-      options.targetSemester === 'II' ? 'roczne' : 'srodroczne';
-    clone.classificationPeriod = nextPeriod;
-    if (options.mode === 'clean_base') {
-      clone.attachmentNumber = '';
-      clone.studentName = '';
-      clone.curriculumGaps = '';
-      clone.observations = [];
-      clone.teacherActions = [];
-      clone.improvementScheduleWhen = '';
-      clone.improvementScheduleForm = '';
-      clone.additionalTasksExamples = '';
-      clone.additionalTasksCompleted = '';
-      clone.remedialClassesWhat = '';
-      clone.remedialClassesAttended = '';
-      clone.remedialClassesNotAttendedReason = '';
-      clone.parentsNotifiedDate = '';
-      clone.parentsInstructedDate = '';
-      clone.pedagogueNotifiedDate = '';
-      clone.otherTeacherActionsText = '';
-      clone.parentsCooperation = '';
-      clone.nextSemesterActions = [];
-      clone.nextSemesterOtherText = '';
+    if (clone.type === 'uzasadnienie_ndst') {
+      const nextPeriod: ClassificationPeriod =
+        options.targetSemester === 'II' ? 'roczne' : 'srodroczne';
+      clone.classificationPeriod = nextPeriod;
+      if (options.mode === 'clean_base') {
+        clone.attachmentNumber = '';
+        clone.studentName = '';
+        clone.curriculumGaps = '';
+        clone.observations = [];
+        clone.teacherActions = [];
+        clone.improvementScheduleWhen = '';
+        clone.improvementScheduleForm = '';
+        clone.additionalTasksExamples = '';
+        clone.additionalTasksCompleted = '';
+        clone.remedialClassesWhat = '';
+        clone.remedialClassesAttended = '';
+        clone.remedialClassesNotAttendedReason = '';
+        clone.parentsNotifiedDate = '';
+        clone.parentsInstructedDate = '';
+        clone.pedagogueNotifiedDate = '';
+        clone.otherTeacherActionsText = '';
+        clone.parentsCooperation = '';
+        clone.nextSemesterActions = [];
+        clone.nextSemesterOtherText = '';
+      }
+      clone.title = buildNdstTitle(clone);
+      return clone;
     }
-    clone.title = buildNdstTitle(clone);
+
+    // protokol_rady_pedagogicznej
+    if (options.mode === 'clean_base') {
+      clone.protocolNumber = '';
+      clone.meetingDate = '';
+      clone.startTime = '';
+      clone.endTime = '';
+      clone.presentCount = '';
+      clone.absentCount = '';
+      clone.quorumStatus = 'osiagnieto';
+      clone.openingAgendaChanges = '';
+      clone.agendaVoteFor = '';
+      clone.agendaVoteAgainst = '';
+      clone.agendaVoteAbstained = '';
+      clone.agendaPoints = createDefaultProtokolAgendaPoints();
+      clone.freeMotionsNotes = '';
+      clone.closingTime = '';
+      clone.attachments = createDefaultProtokolAttachments();
+    } else {
+      clone.agendaPoints = clone.agendaPoints.map((pt) => ({ ...pt, id: createId() }));
+      clone.attachments = clone.attachments.map((att) => ({ ...att, id: createId() }));
+    }
+    clone.title = buildProtokolTitle(clone);
     return clone;
   });
 }

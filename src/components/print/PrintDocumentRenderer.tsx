@@ -9,6 +9,7 @@ import {
   EfektyNauczaniaDoc,
   KartaInformacyjnaDoc,
   PodsumowanieSpecjalistyDoc,
+  ProtokolRadyPedagogicznejDoc,
   ReportDocument,
   SPECIALIST_ROLE_LABELS,
   UzasadnienieNdstDoc,
@@ -999,6 +1000,224 @@ const UzasadnienieNdstPrint: React.FC<{ doc: UzasadnienieNdstDoc }> = ({ doc }) 
   );
 };
 
+const ProtokolRadyPedagogicznejPrint: React.FC<{
+  doc: ProtokolRadyPedagogicznejDoc;
+}> = ({ doc }) => {
+  const schoolHeader = [doc.schoolName.trim(), doc.schoolAddress.trim()]
+    .filter(Boolean)
+    .join(', ');
+  const freeMotionsNumber = doc.agendaPoints.length + 2;
+  const closingNumber = doc.agendaPoints.length + 3;
+  const effectiveClosingTime = doc.closingTime.trim() || doc.endTime.trim();
+
+  return (
+    <article className="a4-sheet font-serif-doc text-slate-950">
+      {/* Header */}
+      <header className="text-center mb-5 print-avoid-break">
+        <h1 className="text-[14px] font-bold uppercase tracking-wide text-slate-950">
+          PROTOKÓŁ NR <DottedFill value={doc.protocolNumber} minDots="......" /> /{' '}
+          <DottedFill value={doc.schoolYear} minDots="............" />
+        </h1>
+        <p className="mt-1 text-[12px] text-slate-900">
+          z <DottedFill value={doc.meetingType} minDots="........................................" />{' '}
+          posiedzenia Rady Pedagogicznej
+        </p>
+        <p className="mt-1 text-[11.5px] font-semibold text-slate-900">
+          {schoolHeader || (
+            <DottedFill
+              value=""
+              minDots="................................................................................"
+            />
+          )}
+        </p>
+      </header>
+
+      {/* Sections 1-7 */}
+      <div className="space-y-3 text-[11.5px] leading-[1.52] text-slate-950">
+        <p className="print-avoid-break">
+          <span className="font-bold">1. Data i miejsce zebrania:</span>{' '}
+          <DottedFill value={doc.meetingDate} minDots="...................." />, godz.{' '}
+          <DottedFill value={doc.startTime} minDots=".........." />–
+          <DottedFill value={doc.endTime} minDots=".........." />,{' '}
+          <DottedFill value={doc.meetingPlace} minDots="...................................." />
+        </p>
+
+        <p className="print-avoid-break">
+          <span className="font-bold">2. Przewodniczący zebrania:</span>{' '}
+          <DottedFill
+            value={doc.chairpersonName}
+            minDots="............................................................"
+          />
+        </p>
+
+        <p className="print-avoid-break">
+          <span className="font-bold">3. Protokolant:</span>{' '}
+          <DottedFill
+            value={doc.recorderName}
+            minDots="............................................................"
+          />
+        </p>
+
+        <div className="print-avoid-break">
+          <p className="font-bold">4. Obecność i kworum:</p>
+          <ul className="mt-1 list-disc pl-6 space-y-0.5">
+            <li>
+              Liczba członków Rady Pedagogicznej:{' '}
+              <DottedFill value={doc.membersCount} minDots="........" />
+            </li>
+            <li>
+              Liczba obecnych: <DottedFill value={doc.presentCount} minDots="........" /> (lista
+              obecności stanowi Załącznik nr 1)
+            </li>
+            <li>
+              Liczba nieobecnych: <DottedFill value={doc.absentCount} minDots="........" />
+            </li>
+            <li>
+              Przewodniczący stwierdził prawomocność zebrania (
+              <span className="font-medium">
+                {doc.quorumStatus === 'nie_osiagnieto'
+                  ? 'kworum nie osiągnięto'
+                  : 'kworum osiągnięto'}
+              </span>
+              ).
+            </li>
+          </ul>
+        </div>
+
+        <div className="print-avoid-break">
+          <p className="font-bold">5. Porządek obrad:</p>
+          <ol className="mt-1 pl-6 space-y-0.5 list-none">
+            <li>
+              1. {doc.openingPointTitle.trim() || 'Otwarcie zebrania i przyjęcie porządku obrad.'}
+            </li>
+            {doc.agendaPoints.map((pt, idx) => (
+              <li key={pt.id}>
+                {idx + 2}.{' '}
+                {pt.title.trim() || (
+                  <DottedFill
+                    value=""
+                    minDots="................................................................................"
+                  />
+                )}
+              </li>
+            ))}
+            <li>
+              {freeMotionsNumber}.{' '}
+              {doc.freeMotionsTitle.trim() || 'Wolne wnioski i podsumowanie obrad.'}
+            </li>
+            <li>
+              {closingNumber}. {doc.closingTitle.trim() || 'Zakończenie zebrania.'}
+            </li>
+          </ol>
+        </div>
+
+        <div>
+          <p className="font-bold mb-1.5">6. Przebieg obrad:</p>
+          <div className="pl-4 space-y-2.5 text-justify">
+            <p className="print-avoid-break">
+              <span className="font-bold">Ad 1.</span> Przewodniczący powitał zebranych i przedstawił
+              proponowany porządek obrad.{' '}
+              {doc.openingAgendaChanges.trim() ? (
+                <span>{doc.openingAgendaChanges.trim()} </span>
+              ) : (
+                <>
+                  <DottedFill value="" minDots="............................................" />
+                  {'. '}
+                </>
+              )}
+              Porządek obrad przyjęto w głosowaniu: za –{' '}
+              <DottedFill value={doc.agendaVoteFor} minDots="......" />, przeciw –{' '}
+              <DottedFill value={doc.agendaVoteAgainst} minDots="......" />, wstrzymało się –{' '}
+              <DottedFill value={doc.agendaVoteAbstained} minDots="......" />.
+            </p>
+
+            {doc.agendaPoints.map((pt, idx) => (
+              <div key={pt.id} className="print-avoid-break space-y-1">
+                <p>
+                  <span className="font-bold">Ad {idx + 2}.</span>{' '}
+                  {pt.summary.trim() ? (
+                    <span className="whitespace-pre-line">{pt.summary.trim()}</span>
+                  ) : (
+                    <DottedFill
+                      value=""
+                      minDots="........................................................................................"
+                    />
+                  )}
+                </p>
+                {pt.hasResolution && (
+                  <p>
+                    Podjęto Uchwałę nr <DottedFill value={pt.resolutionNumber} minDots=".........." />{' '}
+                    w sprawie{' '}
+                    <DottedFill
+                      value={pt.resolutionTopic}
+                      minDots="...................................."
+                    />{' '}
+                    – wynik głosowania: za – <DottedFill value={pt.voteFor} minDots="......" />,
+                    przeciw – <DottedFill value={pt.voteAgainst} minDots="......" />, wstrzymało się
+                    – <DottedFill value={pt.voteAbstained} minDots="......" />. (Treść uchwały
+                    stanowi Załącznik nr{' '}
+                    <DottedFill value={pt.resolutionAttachmentNo} minDots="......" />
+                    ).
+                  </p>
+                )}
+              </div>
+            ))}
+
+            <p className="print-avoid-break">
+              <span className="font-bold">Ad {freeMotionsNumber}.</span>{' '}
+              {doc.freeMotionsNotes.trim() ? (
+                <span className="whitespace-pre-line">{doc.freeMotionsNotes.trim()}</span>
+              ) : (
+                <DottedFill
+                  value=""
+                  minDots="........................................................................................"
+                />
+              )}
+            </p>
+
+            <p className="print-avoid-break">
+              <span className="font-bold">Ad {closingNumber}.</span> Po wyczerpaniu porządku obrad
+              Przewodniczący podziękował za udział i zamknął posiedzenie o godz.{' '}
+              <DottedFill value={effectiveClosingTime} minDots=".........." />.
+            </p>
+          </div>
+        </div>
+
+        <div className="print-avoid-break pt-1">
+          <p className="font-bold">7. Załączniki:</p>
+          <ul className="mt-1 list-disc pl-6 space-y-0.5">
+            {doc.attachments.map((att, idx) => (
+              <li key={att.id}>
+                Załącznik nr {idx + 1} –{' '}
+                <DottedFill
+                  value={att.description}
+                  minDots="........................................................"
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Signatures */}
+      <div className="print-avoid-break mt-10 space-y-5 text-[11.5px] text-slate-950">
+        <p>
+          Przewodniczący Rady Pedagogicznej:{' '}
+          <span className="text-slate-600 tracking-wider">
+            ...................................................
+          </span>
+        </p>
+        <p>
+          Protokolant:{' '}
+          <span className="text-slate-600 tracking-wider">
+            .........................................................................
+          </span>
+        </p>
+      </div>
+    </article>
+  );
+};
+
 export const PrintDocumentRenderer: React.FC<PrintDocumentRendererProps> = ({
   doc,
   isLast = true,
@@ -1013,6 +1232,9 @@ export const PrintDocumentRenderer: React.FC<PrintDocumentRendererProps> = ({
         <UzasadnienieNieklasyfikowaniaPrint doc={doc} />
       )}
       {doc.type === 'uzasadnienie_ndst' && <UzasadnienieNdstPrint doc={doc} />}
+      {doc.type === 'protokol_rady_pedagogicznej' && (
+        <ProtokolRadyPedagogicznejPrint doc={doc} />
+      )}
     </div>
   );
 };

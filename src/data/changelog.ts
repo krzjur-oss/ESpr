@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.8';
+export const APP_VERSION = '1.8.9';
 export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.9',
+    date: 'grudzień 2026',
+    title: 'Nowy wzór dokumentu: Protokół z posiedzenia Rady Pedagogicznej',
+    summary:
+      'Rozszerzono Kreator do 7 typów dokumentów szkolnych o pełny formularz i wydruk A4/PDF protokołu z posiedzenia Rady Pedagogicznej wraz z obsługą kworum, porządku i przebiegu obrad, uchwał, załączników oraz podpisów.',
+    changes: [
+      'Dodano nowy typ dokumentu „Protokół z posiedzenia Rady Pedagogicznej” w menu tworzenia dokumentów w Kreatorze (punkt 7) oraz zaktualizowano opis możliwości w zakładce „O programie”.',
+      'Zaimplementowano dedykowany formularz (ProtokolRadyPedagogicznejForm) obejmujący numer protokołu, rok szkolny, rodzaj posiedzenia, nazwę i adres szkoły, datę, godziny i miejsce/tryb zebrania, Przewodniczącego, Protokolanta, frekwencję z kworum (w tym szybkie wyliczanie liczby nieobecnych), dynamiczny porządek i przebieg obrad (Ad 1–Ad N z uchwałami i wynikami głosowań), wolne wnioski, godzinę zamknięcia oraz listę załączników.',
+      'Dodano dedykowany szablon wydruku A4 i eksportu PDF (ProtokolRadyPedagogicznejPrint) z pełnym układem sekcji 1–7, liniami kropkowanymi dla pustych pól oraz miejscem na podpisy Przewodniczącego Rady Pedagogicznej i Protokolanta.',
+      'Zapewniono pełną obsługę nowego typu dokumentu w bazie IndexedDB, sanitizacji i walidacji kopii zapasowych JSON/.zip, blokowaniu kart, funkcji „Wyczyść kartę”, przenoszeniu na nowy rok szkolny oraz porównywaniu zmian w Nadzorze dyrektora; rozbudowano testy automatyczne Vitest i jsdom do 100 scenariuszy.',
+    ],
+  },
   {
     version: '1.8.8',
     date: 'grudzień 2026',

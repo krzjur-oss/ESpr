@@ -22,10 +22,11 @@ const ALL_DOC_TYPES: DocumentType[] = [
   'podsumowanie_specjalisty',
   'uzasadnienie_nieklasyfikowania',
   'uzasadnienie_ndst',
+  'protokol_rady_pedagogicznej',
 ];
 
 describe('Group A: Walidacja i sanitizacja', () => {
-  it('akceptuje poprawne dokumenty wszystkich 6 typów', () => {
+  it('akceptuje poprawne dokumenty wszystkich 7 typów', () => {
     const profile = createDefaultProfile();
     profile.fullName = 'Anna Nowak';
     profile.schoolName = 'SP nr 1';
@@ -36,9 +37,9 @@ describe('Group A: Walidacja i sanitizacja', () => {
     }
 
     const sanitized = sanitizeDocuments(docs, profile);
-    expect(sanitized).toHaveLength(6);
+    expect(sanitized).toHaveLength(7);
     expect(sanitized.map((d) => d.type)).toEqual(ALL_DOC_TYPES);
-    expect(new Set(sanitized.map((d) => d.id)).size).toBe(6);
+    expect(new Set(sanitized.map((d) => d.id)).size).toBe(7);
   });
 
   it('uzupełnia brakujące pola w niekompletnym dokumencie bez wyjątku', () => {

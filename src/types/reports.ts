@@ -8,7 +8,8 @@ export type DocumentType =
   | 'karta_informacyjna'
   | 'podsumowanie_specjalisty'
   | 'uzasadnienie_nieklasyfikowania'
-  | 'uzasadnienie_ndst';
+  | 'uzasadnienie_ndst'
+  | 'protokol_rady_pedagogicznej';
 
 export type CurriculumStatus = 'na_biezaco' | 'opoznienie' | 'wyprzedzenie';
 
@@ -271,13 +272,70 @@ export interface UzasadnienieNdstDoc {
   isLocked?: boolean;
 }
 
+export type ProtokolQuorumStatus = 'osiagnieto' | 'nie_osiagnieto';
+
+export interface ProtokolAgendaPoint {
+  id: string;
+  title: string;
+  summary: string;
+  hasResolution: boolean;
+  resolutionNumber: string;
+  resolutionTopic: string;
+  voteFor: string;
+  voteAgainst: string;
+  voteAbstained: string;
+  resolutionAttachmentNo: string;
+}
+
+export interface ProtokolAttachmentRow {
+  id: string;
+  description: string;
+}
+
+export interface ProtokolRadyPedagogicznejDoc {
+  id: string;
+  type: 'protokol_rady_pedagogicznej';
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  schoolName: string;
+  schoolYear: string;
+  protocolNumber: string;
+  meetingType: string;
+  schoolAddress: string;
+  meetingDate: string;
+  startTime: string;
+  endTime: string;
+  meetingPlace: string;
+  chairpersonName: string;
+  recorderName: string;
+  membersCount: string;
+  presentCount: string;
+  absentCount: string;
+  quorumStatus: ProtokolQuorumStatus;
+  openingPointTitle: string;
+  openingAgendaChanges: string;
+  agendaVoteFor: string;
+  agendaVoteAgainst: string;
+  agendaVoteAbstained: string;
+  agendaPoints: ProtokolAgendaPoint[];
+  freeMotionsTitle: string;
+  freeMotionsNotes: string;
+  closingTitle: string;
+  closingTime: string;
+  attachments: ProtokolAttachmentRow[];
+  signatureDate: string;
+  isLocked?: boolean;
+}
+
 export type ReportDocument =
   | EfektyNauczaniaDoc
   | ZbiorczeEfektyDoc
   | KartaInformacyjnaDoc
   | PodsumowanieSpecjalistyDoc
   | UzasadnienieNieklasyfikowaniaDoc
-  | UzasadnienieNdstDoc;
+  | UzasadnienieNdstDoc
+  | ProtokolRadyPedagogicznejDoc;
 
 export type MainTab =
   | 'kreator'
@@ -355,6 +413,7 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   podsumowanie_specjalisty: 'Podsumowanie pracy specjalisty / komórki',
   uzasadnienie_nieklasyfikowania: 'Uzasadnienie nieklasyfikowania ucznia',
   uzasadnienie_ndst: 'Uzasadnienie oceny niedostatecznej',
+  protokol_rady_pedagogicznej: 'Protokół z posiedzenia Rady Pedagogicznej',
 };
 
 export const SPECIALIST_ROLE_LABELS: Record<SpecialistRole, string> = {

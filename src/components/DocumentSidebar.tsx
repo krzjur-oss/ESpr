@@ -367,6 +367,19 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
                 6. Uzasadnienie oceny niedostatecznej
               </button>
             </div>
+
+            <div className="border-t border-slate-100 my-1 pt-1">
+              <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                7. Dokumentacja posiedzeń i organów szkoły:
+              </p>
+              <button
+                type="button"
+                onClick={() => handleCreate('protokol_rady_pedagogicznej')}
+                className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-900 transition-colors cursor-pointer"
+              >
+                7. Protokół z posiedzenia Rady Pedagogicznej
+              </button>
+            </div>
           </div>
         )}
       </div>

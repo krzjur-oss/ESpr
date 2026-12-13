@@ -168,6 +168,7 @@ export function buildTeacherKey(profile: TeacherProfile, docs: ReportDocument[] 
       if (d.type === 'uzasadnienie_nieklasyfikowania') return d.teacherName;
       if (d.type === 'uzasadnienie_ndst') return d.teacherName;
       if (d.type === 'podsumowanie_specjalisty') return d.specialistName;
+      if (d.type === 'protokol_rady_pedagogicznej') return d.recorderName || d.chairpersonName;
       return d.coordinatorName;
     })
     .find((n) => n && n.trim().length > 0);
@@ -360,6 +361,8 @@ function semanticDocSignature(doc: ReportDocument): string {
       return `spec::${doc.schoolYear.trim()}::${doc.semester}::${doc.role}::${doc.studentInfo.trim().toLowerCase()}`;
     case 'zbiorcze_efekty':
       return `zbiorcze::${doc.schoolYear.trim()}::${doc.semester}::${doc.mode}::${doc.subjectOrStage.trim().toLowerCase()}`;
+    case 'protokol_rady_pedagogicznej':
+      return `protokol::${doc.schoolYear.trim()}::${doc.protocolNumber.trim().toLowerCase()}::${doc.meetingType.trim().toLowerCase()}::${doc.meetingDate.trim()}`;
   }
 }
 
@@ -531,6 +534,45 @@ function compareDocumentFields(prev: ReportDocument, next: ReportDocument): Fiel
     pushIfChanged('preventiveProgram', 'Program wychowawczo-profilaktyczny', prev.preventiveProgram, next.preventiveProgram);
     pushIfChanged('previousConclusionsStatus', 'Wnioski z ubiegłego roku', prev.previousConclusionsStatus, next.previousConclusionsStatus);
     pushIfChanged('futureConclusions', 'Wnioski do dalszej pracy', prev.futureConclusions, next.futureConclusions);
+  } else if (
+    prev.type === 'protokol_rady_pedagogicznej' &&
+    next.type === 'protokol_rady_pedagogicznej'
+  ) {
+    const formatAgenda = (d: typeof prev) =>
+      d.agendaPoints
+        .map(
+          (p, i) =>
+            `Pkt ${i + 2}: ${p.title || '—'} | ${p.summary || '—'}${p.hasResolution ? ` [Uchwała ${p.resolutionNumber || '—'}: ${p.resolutionTopic || '—'} (${p.voteFor || '0'}/${p.voteAgainst || '0'}/${p.voteAbstained || '0'})]` : ''}`
+        )
+        .join('; ');
+    pushIfChanged('protocolNumber', 'Numer protokołu', prev.protocolNumber, next.protocolNumber);
+    pushIfChanged('meetingType', 'Rodzaj posiedzenia', prev.meetingType, next.meetingType);
+    pushIfChanged('schoolAddress', 'Adres szkoły/placówki', prev.schoolAddress, next.schoolAddress);
+    pushIfChanged('meetingDate', 'Data zebrania', prev.meetingDate, next.meetingDate);
+    pushIfChanged('startTime', 'Godzina rozpoczęcia', prev.startTime, next.startTime);
+    pushIfChanged('endTime', 'Godzina zakończenia', prev.endTime, next.endTime);
+    pushIfChanged('meetingPlace', 'Miejsce / tryb zebrania', prev.meetingPlace, next.meetingPlace);
+    pushIfChanged('chairpersonName', 'Przewodniczący zebrania', prev.chairpersonName, next.chairpersonName);
+    pushIfChanged('recorderName', 'Protokolant', prev.recorderName, next.recorderName);
+    pushIfChanged('membersCount', 'Liczba członków RP', prev.membersCount, next.membersCount);
+    pushIfChanged('presentCount', 'Liczba obecnych', prev.presentCount, next.presentCount);
+    pushIfChanged('absentCount', 'Liczba nieobecnych', prev.absentCount, next.absentCount);
+    pushIfChanged(
+      'quorumStatus',
+      'Kworum',
+      prev.quorumStatus === 'osiagnieto' ? 'kworum osiągnięto' : 'kworum nie osiągnięto',
+      next.quorumStatus === 'osiagnieto' ? 'kworum osiągnięto' : 'kworum nie osiągnięto'
+    );
+    pushIfChanged('openingAgendaChanges', 'Ad 1 – zmiany porządku obrad', prev.openingAgendaChanges, next.openingAgendaChanges);
+    pushIfChanged('agendaPoints', 'Punkty i przebieg obrad', formatAgenda(prev), formatAgenda(next));
+    pushIfChanged('freeMotionsNotes', 'Wolne wnioski i podsumowanie', prev.freeMotionsNotes, next.freeMotionsNotes);
+    pushIfChanged('closingTime', 'Godzina zamknięcia', prev.closingTime, next.closingTime);
+    pushIfChanged(
+      'attachments',
+      'Załączniki',
+      prev.attachments.map((a, i) => `${i + 1}. ${a.description || '—'}`).join('; '),
+      next.attachments.map((a, i) => `${i + 1}. ${a.description || '—'}`).join('; ')
+    );
   }
 
   return diffs;
@@ -1026,5 +1068,7 @@ export function getDocumentSubtitleForDiff(doc: ReportDocument): string {
       return `${SPECIALIST_ROLE_LABELS[doc.role]} · Sem. ${doc.semester}`;
     case 'zbiorcze_efekty':
       return `${doc.subjectOrStage || 'Zespół'} · Sem. ${doc.semester}`;
+    case 'protokol_rady_pedagogicznej':
+      return `Protokół nr ${doc.protocolNumber || '—'}/${doc.schoolYear || '—'} · ${doc.meetingDate || 'bez daty'}`;
   }
 }

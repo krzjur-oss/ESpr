@@ -4,6 +4,19 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.9] — grudzień 2026
+
+**Nowy wzór dokumentu: Protokół z posiedzenia Rady Pedagogicznej**
+
+Rozszerzono Kreator do 7 typów dokumentów szkolnych o formularz oraz wydruk A4/PDF protokołu z posiedzenia Rady Pedagogicznej.
+
+- **Nowy typ dokumentu (`protokol_rady_pedagogicznej`):** Dodano definicję typu w `src/types/reports.ts`, generowanie i czyszczenie w `src/utils/documentFactory.ts` (w tym przenoszenie na nowy rok szkolny oraz funkcję „Wyczyść kartę”) oraz opcję tworzenia dokumentu w `src/components/DocumentSidebar.tsx`.
+- **Formularz i wydruk A4/PDF:** Zbudowano `src/components/forms/ProtokolRadyPedagogicznejForm.tsx` oraz szablon wydruku `ProtokolRadyPedagogicznejPrint` w `src/components/print/PrintDocumentRenderer.tsx`, odwzorowujące numer protokołu, dane organizacyjne (pkt 1–3), obecność i kworum (pkt 4), dynamiczny porządek obrad i przebieg `Ad 1.`–`Ad N.` wraz z uchwałami i wynikami głosowań (pkt 5–6), listę załączników (pkt 7) oraz podpisy Przewodniczącego Rady Pedagogicznej i Protokolanta.
+- **Zapis, walidacja i nadzór:** Rozszerzono walidację oraz sanitizację w `src/utils/storage.ts`, sortowanie bezklasowe w `src/utils/classSorting.ts`, obsługę zmian w `src/utils/supervision.ts` i opis w `src/components/AboutView.tsx`.
+- **Testy automatyczne:** Rozbudowano zestaw testów Vitest i `jsdom` do **100 scenariuszy** w 7 plikach testowych.
+
+---
+
 ## [1.8.8] — grudzień 2026
 
 **Poprawki po audycie: PDF, formularze, Nadzór dyrektora, PWA i dostępność**

@@ -3,9 +3,9 @@
 
 *Uwaga: skrót „WLDE” ma charakter wyłącznie historyczny. Niniejsza licencja nie jest licencją wolnego oprogramowania ani licencją open source.*
 
-### Projekt: E-Sprawozdania — Kreator Sprawozdań Szkolnych (wersja aplikacji 1.8.2)
+### Projekt: E-Sprawozdania — Kreator Sprawozdań Szkolnych (dotyczy aplikacji E-Sprawozdania; wersja aplikacji wskazana w metadanych wydania)
 
-**Wersja dokumentów prawnych:** 1.8.1 · Data wejścia w życie: do uzupełnienia przez wydawcę  
+**Wersja dokumentów prawnych:** 1.8.1 · Data wejścia w życie: do uzupełnienia przez wydawcę (wymagane przed publikacją)  
 **Autor autorskiej warstwy programu:** **mgr Krzysztof Jureczek**  
 *Copyright © 2026 Krzysztof Jureczek.*
 
@@ -85,4 +85,4 @@ Istotne naruszenie warunków korzystania wykraczające poza dozwolony użytek i 
 W sprawach nieuregulowanych niniejszą licencją zastosowanie mają przepisy ustawy z dnia 4 lutego 1994 r. o prawie autorskim i prawach pokrewnych oraz Kodeksu cywilnego.
 
 ---
-*Wersja dokumentów prawnych: 1.8.1 · Data ostatniej aktualizacji treści licencji: do uzupełnienia przez wydawcę.*
+*Wersja dokumentów prawnych: 1.8.1 · Data ostatniej aktualizacji treści licencji: do uzupełnienia przez wydawcę (wymagane przed publikacją).*

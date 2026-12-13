@@ -86,7 +86,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------------
-Package: fflate@0.8.3
+Package: fflate@0.8.4
 License: MIT
 Repository: https://github.com/101arrowz/fflate
 ------------------------------------------------------------------------------------

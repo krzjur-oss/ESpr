@@ -1,10 +1,10 @@
 {
   "name": "e-sprawozdania",
   "private": true,
-  "version": "1.8.8",
+  "version": "1.8.9",
   "type": "module",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.22.2"
   },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -15,7 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "html2canvas-pro": "2.5.0",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.546.0",

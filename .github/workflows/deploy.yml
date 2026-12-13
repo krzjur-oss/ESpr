@@ -26,7 +26,7 @@ jobs:
       - name: Skonfiguruj Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22.22.2'
           cache: npm
 
       - name: Zainstaluj zależności
@@ -41,6 +41,9 @@ jobs:
 
       - name: Audyt zależności produkcyjnych
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Pełny audyt zależności (produkcyjne i deweloperskie)
+        run: npm audit --audit-level=high
 
       - name: Zbuduj aplikację produkcyjną (PWA)
         run: npm run build

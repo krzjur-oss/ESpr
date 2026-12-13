@@ -154,6 +154,7 @@ export function getDocumentClassName(doc: ReportDocument): string {
       return isEmptyOrPlaceholderClass(doc.homeroomClass) ? '' : doc.homeroomClass.trim();
     case 'podsumowanie_specjalisty':
     case 'zbiorcze_efekty':
+    case 'protokol_rady_pedagogicznej':
       return '';
   }
 }

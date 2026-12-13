@@ -1,8 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TermsOnboardingModal } from '../../components/TermsOnboardingModal';
+import {
+  RegulaminContent,
+  TERMS_EFFECTIVE_DATE,
+  WldeLicenseContent,
+} from '../../components/legal/LegalDocumentsContent';
 import { ClassCollectivePrintSheet } from '../../components/print/ClassCollectivePrintSheet';
 import { PrintDocumentRenderer } from '../../components/print/PrintDocumentRenderer';
+import { APP_VERSION } from '../../data/changelog';
 import { DocumentType } from '../../types/reports';
 import {
   sortClassNames,
@@ -21,7 +30,10 @@ import {
   getSemesterPeriodTexts,
 } from '../documentFactory';
 import { triggerJsonDownload } from '../download';
-import { validateAndParseSupervisionPackageJson } from '../storage';
+import {
+  LEGAL_DOCUMENTS_VERSION,
+  validateAndParseSupervisionPackageJson,
+} from '../storage';
 import {
   aggregateClassCollectiveReports,
   applySupervisionDiffDecisions,
@@ -41,6 +53,7 @@ const ALL_DOC_TYPES: DocumentType[] = [
   'podsumowanie_specjalisty',
   'uzasadnienie_nieklasyfikowania',
   'uzasadnienie_ndst',
+  'protokol_rady_pedagogicznej',
 ];
 
 describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
@@ -104,7 +117,7 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
     expect(findSubjectAssignment(profile, 'Matematyka', '7B')?.programNumber).toBe('PROG-7B');
 
     const created = ALL_DOC_TYPES.map((type) => createDocumentByType(type, profile));
-    expect(created).toHaveLength(6);
+    expect(created).toHaveLength(7);
 
     const source = created[0]!;
     source.isLocked = true;
@@ -921,6 +934,149 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
       const ndstDiff = diff.documentDiffs.find((d) => d.incomingDoc?.type === 'uzasadnienie_ndst');
       expect(ndstDiff?.changes.some((c) => c.field === 'improvementScheduleWhen')).toBe(true);
       expect(ndstDiff?.changes.some((c) => c.field === 'attachmentNumber')).toBe(true);
+    }
+  });
+
+  it('zachowuje spójne metadane dokumentów prawnych, niezależną wersję prawną i wymagania Node/fflate', () => {
+    expect(LEGAL_DOCUMENTS_VERSION).toBe('1.8.1');
+    expect(LEGAL_DOCUMENTS_VERSION).not.toBe(APP_VERSION);
+    expect(TERMS_EFFECTIVE_DATE).toContain('wymagane przed publikacją');
+
+    const regulaminHtml = renderToStaticMarkup(React.createElement(RegulaminContent));
+    const licenseHtml = renderToStaticMarkup(React.createElement(WldeLicenseContent));
+    const modalHtml = renderToStaticMarkup(
+      React.createElement(TermsOnboardingModal, {
+        isOpen: true,
+        onAccept: () => {},
+      })
+    );
+
+    expect(regulaminHtml).toContain(LEGAL_DOCUMENTS_VERSION);
+    expect(regulaminHtml).toContain(`v${APP_VERSION}`);
+    expect(regulaminHtml).toContain('wymagane przed publikacją');
+
+    expect(licenseHtml).toContain(LEGAL_DOCUMENTS_VERSION);
+    expect(licenseHtml).toContain(`v${APP_VERSION}`);
+    expect(licenseHtml).toContain('wymagane przed publikacją');
+    expect(licenseHtml).not.toContain('1.8.2');
+
+    expect(modalHtml).toContain(`v${APP_VERSION}`);
+    expect(modalHtml).toContain(`v${LEGAL_DOCUMENTS_VERSION}`);
+
+    const licenseMd = readFileSync(resolve(process.cwd(), 'LICENSE.md'), 'utf-8');
+    const regulaminMd = readFileSync(resolve(process.cwd(), 'REGULAMIN.md'), 'utf-8');
+    const pkgJson = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf-8')) as {
+      engines?: { node?: string };
+      dependencies?: Record<string, string>;
+    };
+
+    expect(licenseMd).not.toContain('wersja aplikacji 1.8.2');
+    expect(licenseMd).toContain('wersja aplikacji wskazana w metadanych wydania');
+    expect(licenseMd).toContain(`**Wersja dokumentów prawnych:** ${LEGAL_DOCUMENTS_VERSION}`);
+    expect(licenseMd).toContain('wymagane przed publikacją');
+
+    expect(regulaminMd).toContain(`**Wersja dokumentów prawnych:** ${LEGAL_DOCUMENTS_VERSION}`);
+    expect(regulaminMd).toContain('wymagane przed publikacją');
+
+    expect(pkgJson.engines?.node).toBe('>=22.22.2');
+    expect(pkgJson.dependencies?.fflate).toBe('^0.8.4');
+  });
+
+  it('tworzy, czyści, przenosi i poprawnie renderuje na A4 Protokół z posiedzenia Rady Pedagogicznej', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Jan Kowalski';
+    profile.schoolName = 'SP nr 5';
+    profile.schoolYear = '2025/2026';
+
+    const doc = createDocumentByType('protokol_rady_pedagogicznej', profile);
+    if (doc.type !== 'protokol_rady_pedagogicznej') {
+      throw new Error('Nieoczekiwany typ');
+    }
+
+    doc.protocolNumber = '4';
+    doc.meetingType = 'klasyfikacyjnego';
+    doc.schoolAddress = 'ul. Lipowa 12, Kraków';
+    doc.meetingDate = '20.06.2026';
+    doc.startTime = '14:00';
+    doc.endTime = '15:45';
+    doc.meetingPlace = 'aula szkolna';
+    doc.chairpersonName = 'Anna Dyrektor';
+    doc.membersCount = '30';
+    doc.presentCount = '28';
+    doc.absentCount = '2';
+    doc.quorumStatus = 'osiagnieto';
+    doc.openingAgendaChanges = 'Bez zmian.';
+    doc.agendaVoteFor = '28';
+    doc.agendaVoteAgainst = '0';
+    doc.agendaVoteAbstained = '0';
+    doc.agendaPoints[0] = {
+      ...doc.agendaPoints[0]!,
+      title: 'Zatwierdzenie wyników klasyfikacji rocznej <script>alert(1)</script>',
+      summary: 'Omówiono wyniki klasyfikacji.',
+      hasResolution: true,
+      resolutionNumber: '12/2025/2026',
+      resolutionTopic: 'klasyfikacji rocznej',
+      voteFor: '28',
+      voteAgainst: '0',
+      voteAbstained: '0',
+      resolutionAttachmentNo: '2',
+    };
+    doc.freeMotionsNotes = 'Brak wolnych wniosków.';
+    doc.closingTime = '15:45';
+    doc.attachments[1] = {
+      ...doc.attachments[1]!,
+      description: 'Uchwała nr 12/2025/2026 w sprawie klasyfikacji.',
+    };
+
+    const html = renderToStaticMarkup(React.createElement(PrintDocumentRenderer, { doc }));
+    expect(html).toContain('PROTOKÓŁ NR');
+    expect(html).toContain('2025/2026');
+    expect(html).toContain('klasyfikacyjnego');
+    expect(html).toContain('SP nr 5, ul. Lipowa 12, Kraków');
+    expect(html).toContain('1. Data i miejsce zebrania:');
+    expect(html).toContain('2. Przewodniczący zebrania:');
+    expect(html).toContain('3. Protokolant:');
+    expect(html).toContain('4. Obecność i kworum:');
+    expect(html).toContain('kworum osiągnięto');
+    expect(html).toContain('5. Porządek obrad:');
+    expect(html).toContain('6. Przebieg obrad:');
+    expect(html).toContain('Ad 1.');
+    expect(html).toContain('Ad 2.');
+    expect(html).toContain('Ad 5.');
+    expect(html).toContain('Podjęto Uchwałę nr');
+    expect(html).toContain('12/2025/2026');
+    expect(html).toContain('7. Załączniki:');
+    expect(html).toContain('Lista obecności członków Rady Pedagogicznej.');
+    expect(html).toContain('Przewodniczący Rady Pedagogicznej:');
+    expect(html).toContain('Protokolant:');
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+
+    const cleared = clearDocumentFields(doc, profile);
+    if (cleared.type !== 'protokol_rady_pedagogicznej') throw new Error('Nieoczekiwany typ');
+    expect(cleared.protocolNumber).toBe('');
+    expect(cleared.schoolName).toBe('SP nr 5');
+    expect(cleared.chairpersonName).toBe('Anna Dyrektor');
+    expect(cleared.presentCount).toBe('');
+    expect(cleared.agendaPoints).toHaveLength(2);
+    expect(cleared.attachments).toHaveLength(2);
+
+    const rolled = cloneDocumentsForNewSchoolYear(
+      [doc],
+      {
+        targetYear: '2026/2027',
+        targetSemester: 'I',
+        mode: 'clean_base',
+        carryOverConclusions: true,
+      },
+      profile
+    );
+    const rolledDoc = rolled[0];
+    expect(rolledDoc?.type).toBe('protokol_rady_pedagogicznej');
+    if (rolledDoc?.type === 'protokol_rady_pedagogicznej') {
+      expect(rolledDoc.schoolYear).toBe('2026/2027');
+      expect(rolledDoc.protocolNumber).toBe('');
+      expect(rolledDoc.meetingDate).toBe('');
     }
   });
 });

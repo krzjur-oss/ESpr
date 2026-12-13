@@ -16,6 +16,9 @@ import {
   NdstObservationKey,
   NdstTeacherActionKey,
   PodsumowanieSpecjalistyDoc,
+  ProtokolAgendaPoint,
+  ProtokolAttachmentRow,
+  ProtokolRadyPedagogicznejDoc,
   ReportDocument,
   SPECIALIST_ROLE_LABELS,
   SemesterType,
@@ -130,6 +133,7 @@ export const VALID_DOC_TYPES = new Set<string>([
   'podsumowanie_specjalisty',
   'uzasadnienie_nieklasyfikowania',
   'uzasadnienie_ndst',
+  'protokol_rady_pedagogicznej',
 ]);
 
 function isPlainObject(val: unknown): val is Record<string, unknown> {
@@ -411,6 +415,60 @@ function sanitizeAdditionalTaskRows(
     });
 }
 
+function sanitizeProtokolAgendaPoints(
+  raw: unknown,
+  fallback: ProtokolAgendaPoint[],
+  stats?: SanitizeStats
+): ProtokolAgendaPoint[] {
+  if (!Array.isArray(raw)) return fallback;
+  const seenIds = new Set<string>();
+  return raw
+    .filter((item): item is Record<string, unknown> => isPlainObject(item))
+    .map((item) => {
+      let id =
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id.trim().slice(0, MAX_SHORT_LENGTH)
+          : createId();
+      if (seenIds.has(id)) id = createId();
+      seenIds.add(id);
+      return {
+        id,
+        title: asStr(item.title, '', MAX_SHORT_LENGTH, stats),
+        summary: asStr(item.summary, '', MAX_TEXT_LENGTH, stats),
+        hasResolution: asBool(item.hasResolution, false),
+        resolutionNumber: asStr(item.resolutionNumber, '', 64, stats),
+        resolutionTopic: asStr(item.resolutionTopic, '', MAX_SHORT_LENGTH, stats),
+        voteFor: asStr(item.voteFor, '', 32, stats),
+        voteAgainst: asStr(item.voteAgainst, '', 32, stats),
+        voteAbstained: asStr(item.voteAbstained, '', 32, stats),
+        resolutionAttachmentNo: asStr(item.resolutionAttachmentNo, '', 64, stats),
+      };
+    });
+}
+
+function sanitizeProtokolAttachments(
+  raw: unknown,
+  fallback: ProtokolAttachmentRow[],
+  stats?: SanitizeStats
+): ProtokolAttachmentRow[] {
+  if (!Array.isArray(raw)) return fallback;
+  const seenIds = new Set<string>();
+  return raw
+    .filter((item): item is Record<string, unknown> => isPlainObject(item))
+    .map((item) => {
+      let id =
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id.trim().slice(0, MAX_SHORT_LENGTH)
+          : createId();
+      if (seenIds.has(id)) id = createId();
+      seenIds.add(id);
+      return {
+        id,
+        description: asStr(item.description, '', MAX_SHORT_LENGTH, stats),
+      };
+    });
+}
+
 function sanitizeSingleDocument(
   raw: unknown,
   fallbackProfile: TeacherProfile,
@@ -659,6 +717,39 @@ function sanitizeSingleDocument(
           def.nextSemesterActions
         ),
         nextSemesterOtherText: str(raw.nextSemesterOtherText, def.nextSemesterOtherText),
+      };
+    }
+    case 'protokol_rady_pedagogicznej': {
+      const def = base as ProtokolRadyPedagogicznejDoc;
+      return {
+        ...def,
+        ...common,
+        type: 'protokol_rady_pedagogicznej',
+        protocolNumber: str(raw.protocolNumber, def.protocolNumber, 64),
+        meetingType: str(raw.meetingType, def.meetingType, MAX_SHORT_LENGTH),
+        schoolAddress: str(raw.schoolAddress, def.schoolAddress, MAX_SHORT_LENGTH),
+        meetingDate: str(raw.meetingDate, def.meetingDate, 64),
+        startTime: str(raw.startTime, def.startTime, 32),
+        endTime: str(raw.endTime, def.endTime, 32),
+        meetingPlace: str(raw.meetingPlace, def.meetingPlace, MAX_SHORT_LENGTH),
+        chairpersonName: str(raw.chairpersonName, def.chairpersonName, MAX_SHORT_LENGTH),
+        recorderName: str(raw.recorderName, def.recorderName, MAX_SHORT_LENGTH),
+        membersCount: str(raw.membersCount, def.membersCount, 32),
+        presentCount: str(raw.presentCount, def.presentCount, 32),
+        absentCount: str(raw.absentCount, def.absentCount, 32),
+        quorumStatus:
+          raw.quorumStatus === 'nie_osiagnieto' ? 'nie_osiagnieto' : 'osiagnieto',
+        openingPointTitle: str(raw.openingPointTitle, def.openingPointTitle, MAX_SHORT_LENGTH),
+        openingAgendaChanges: str(raw.openingAgendaChanges, def.openingAgendaChanges),
+        agendaVoteFor: str(raw.agendaVoteFor, def.agendaVoteFor, 32),
+        agendaVoteAgainst: str(raw.agendaVoteAgainst, def.agendaVoteAgainst, 32),
+        agendaVoteAbstained: str(raw.agendaVoteAbstained, def.agendaVoteAbstained, 32),
+        agendaPoints: sanitizeProtokolAgendaPoints(raw.agendaPoints, def.agendaPoints, stats),
+        freeMotionsTitle: str(raw.freeMotionsTitle, def.freeMotionsTitle, MAX_SHORT_LENGTH),
+        freeMotionsNotes: str(raw.freeMotionsNotes, def.freeMotionsNotes),
+        closingTitle: str(raw.closingTitle, def.closingTitle, MAX_SHORT_LENGTH),
+        closingTime: str(raw.closingTime, def.closingTime, 32),
+        attachments: sanitizeProtokolAttachments(raw.attachments, def.attachments, stats),
       };
     }
   }
@@ -2694,6 +2785,8 @@ export function validateAndParseImportedJson(jsonText: string):
       'subjectHours',
       'directorTasks',
       'teacherInitiativeTasks',
+      'agendaPoints',
+      'attachments',
     ]);
     if (dupDocs) {
       return {
@@ -2924,7 +3017,9 @@ export function validateAndParseSupervisionPackageJson(jsonText: string):
             ? d.teacherName
             : 'specialistName' in d
               ? d.specialistName
-              : d.coordinatorName
+              : 'recorderName' in d
+                ? d.recorderName || d.chairpersonName
+                : d.coordinatorName
         )
         .find((n) => n && n.trim().length > 0) ||
       '';

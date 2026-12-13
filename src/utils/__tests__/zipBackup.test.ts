@@ -611,4 +611,247 @@ describe('ZIP backup export & secure restore', () => {
       limitBytes: MAX_ZIP_TOTAL_BYTES,
     });
   });
+
+  describe('ZIP64 regression & security checks', () => {
+    function writeU64(bytes: Uint8Array, offset: number, val: number): void {
+      const low = val >>> 0;
+      const high = Math.floor(val / 4294967296) >>> 0;
+      writeU32(bytes, offset, low);
+      writeU32(bytes, offset + 4, high);
+    }
+
+    function buildSyntheticZip64Archive(payloadJson: string): Uint8Array {
+      const base = zipSync({ [FULL_BACKUP_ZIP_ENTRY]: strToU8(payloadJson) }, { level: 6 });
+      const baseEocd = base.length - 22;
+      const baseCdOffset = readU32(base, baseEocd + 16);
+      const baseCdSize = readU32(base, baseEocd + 12);
+
+      // Rozszerzamy istniejący LFH o blok extra 0x0001 (16 bajtów: uncompSize + compSize)
+      const baseLfhFnLen = readU16(base, 26);
+      const baseLfhExLen = readU16(base, 28);
+      const baseCompSize = readU32(base, 18);
+      const baseUncompSize = readU32(base, 22);
+      const baseDataStart = 30 + baseLfhFnLen + baseLfhExLen;
+      const compData = base.subarray(baseDataStart, baseCdOffset);
+
+      const lfhZip64BlockLen = 20; // 4B header + 16B (uncompSize + compSize)
+      const newLfh = new Uint8Array(baseDataStart + lfhZip64BlockLen);
+      newLfh.set(base.subarray(0, baseDataStart), 0);
+      writeU16(newLfh, 4, 45); // version needed: 4.5 (ZIP64)
+      writeU32(newLfh, 18, 0xffffffff);
+      writeU32(newLfh, 22, 0xffffffff);
+      writeU16(newLfh, 28, baseLfhExLen + lfhZip64BlockLen);
+      writeU16(newLfh, baseDataStart, 0x0001);
+      writeU16(newLfh, baseDataStart + 2, 16);
+      writeU64(newLfh, baseDataStart + 4, baseUncompSize);
+      writeU64(newLfh, baseDataStart + 12, baseCompSize);
+
+      // Rozszerzamy wpis CD o blok extra 0x0001 (24 bajty: uncompSize + compSize + localOffset)
+      const baseCd = base.subarray(baseCdOffset, baseCdOffset + baseCdSize);
+      const baseCdFnLen = readU16(baseCd, 28);
+      const baseCdExLen = readU16(baseCd, 30);
+      const baseCdCmtLen = readU16(baseCd, 32);
+      const cdZip64BlockLen = 28; // 4B header + 24B
+      const newCd = new Uint8Array(baseCd.length + cdZip64BlockLen);
+      const cdExtraEnd = 46 + baseCdFnLen + baseCdExLen;
+      newCd.set(baseCd.subarray(0, cdExtraEnd), 0);
+      newCd.set(baseCd.subarray(cdExtraEnd, cdExtraEnd + baseCdCmtLen), cdExtraEnd + cdZip64BlockLen);
+      writeU16(newCd, 6, 45); // version needed: 4.5 (ZIP64)
+      writeU32(newCd, 20, 0xffffffff);
+      writeU32(newCd, 24, 0xffffffff);
+      writeU16(newCd, 30, baseCdExLen + cdZip64BlockLen);
+      writeU32(newCd, 42, 0xffffffff);
+      writeU16(newCd, cdExtraEnd, 0x0001);
+      writeU16(newCd, cdExtraEnd + 2, 24);
+      writeU64(newCd, cdExtraEnd + 4, baseUncompSize);
+      writeU64(newCd, cdExtraEnd + 12, baseCompSize);
+      writeU64(newCd, cdExtraEnd + 20, 0);
+
+      const newCdOffset = newLfh.length + compData.length;
+      const zip64EocdOffset = newCdOffset + newCd.length;
+
+      // ZIP64 End of Central Directory Record (56 bajtów)
+      const zip64Eocd = new Uint8Array(56);
+      writeU32(zip64Eocd, 0, 0x06064b50);
+      writeU64(zip64Eocd, 4, 44);
+      writeU16(zip64Eocd, 12, 45);
+      writeU16(zip64Eocd, 14, 45);
+      writeU32(zip64Eocd, 16, 0);
+      writeU32(zip64Eocd, 20, 0);
+      writeU64(zip64Eocd, 24, 1);
+      writeU64(zip64Eocd, 32, 1);
+      writeU64(zip64Eocd, 40, newCd.length);
+      writeU64(zip64Eocd, 48, newCdOffset);
+
+      // ZIP64 End of Central Directory Locator (20 bajtów)
+      const zip64Locator = new Uint8Array(20);
+      writeU32(zip64Locator, 0, 0x07064b50);
+      writeU32(zip64Locator, 4, 0);
+      writeU64(zip64Locator, 8, zip64EocdOffset);
+      writeU32(zip64Locator, 16, 1);
+
+      // Klasyczny EOCD ze znacznikami ZIP64
+      const eocd = new Uint8Array(22);
+      writeU32(eocd, 0, 0x06054b50);
+      writeU16(eocd, 4, 0);
+      writeU16(eocd, 6, 0);
+      writeU16(eocd, 8, 0xffff);
+      writeU16(eocd, 10, 0xffff);
+      writeU32(eocd, 12, 0xffffffff);
+      writeU32(eocd, 16, 0xffffffff);
+      writeU16(eocd, 20, 0);
+
+      const totalSize =
+        newLfh.length + compData.length + newCd.length + zip64Eocd.length + zip64Locator.length + eocd.length;
+      const out = new Uint8Array(totalSize);
+      let cursor = 0;
+      for (const part of [newLfh, compData, newCd, zip64Eocd, zip64Locator, eocd]) {
+        out.set(part, cursor);
+        cursor += part.length;
+      }
+      return out;
+    }
+
+    it('rozpakowuje poprawne archiwum ZIP64 mieszczące się w limitach bezpieczeństwa', async () => {
+      const payload = JSON.stringify({
+        app: 'E-Sprawozdania',
+        kind: 'full_backup',
+        ...createRichTestState(),
+      });
+      const zip64Bytes = buildSyntheticZip64Archive(payload);
+
+      const res = await extractBackupJsonFromZip(zip64Bytes.slice().buffer);
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.jsonText).toBe(payload);
+      }
+    });
+
+    it('odrzuca archiwum ZIP64 z deklarowaną liczbą wpisów przekraczającą MAX_ZIP_ENTRIES bez zawieszania', async () => {
+      const zip64Bytes = buildSyntheticZip64Archive('{"app":"E-Sprawozdania"}');
+      const eocdPos = zip64Bytes.length - 22;
+      const zip64EocdOffset = readU32(zip64Bytes, eocdPos - 12);
+
+      // Zadeklaruj w rekordzie ZIP64 liczbę wpisów > MAX_ZIP_ENTRIES
+      writeU64(zip64Bytes, zip64EocdOffset + 24, MAX_ZIP_ENTRIES + 1);
+      writeU64(zip64Bytes, zip64EocdOffset + 32, MAX_ZIP_ENTRIES + 1);
+
+      const start = performance.now();
+      const res = await extractBackupJsonFromZip(zip64Bytes.slice().buffer);
+      const elapsedMs = performance.now() - start;
+
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error).toContain(String(MAX_ZIP_ENTRIES));
+      }
+      expect(elapsedMs).toBeLessThan(1000);
+    });
+
+    it('odrzuca archiwa z niespójnymi lub nieprawidłowymi polami ZIP64 z kontrolowanym błędem', async () => {
+      const { state: initial } = await loadAppState();
+      await saveAppStateImmediate({
+        ...initial,
+        profile: { ...initial.profile, fullName: 'Bezpieczny Stan ZIP64' },
+      });
+
+      const baseZip64 = buildSyntheticZip64Archive('{"app":"E-Sprawozdania"}');
+      const eocdPos = baseZip64.length - 22;
+      const zip64EocdOffset = readU32(baseZip64, eocdPos - 12);
+
+      // 1) Znacznik 0xffff w EOCD przy uszkodzonej sygnaturze lokalizatora ZIP64
+      const missingLocator = baseZip64.slice();
+      writeU32(missingLocator, eocdPos - 20, 0x00000000);
+      const resMissingLocator = await extractBackupJsonFromZip(missingLocator.buffer);
+      expect(resMissingLocator.ok).toBe(false);
+
+      // 2) Lokalizator ZIP64 wskazujący poza dopuszczalny obszar (nachodzi na lokalizator)
+      const badLocatorOffset = baseZip64.slice();
+      writeU64(badLocatorOffset, eocdPos - 12, eocdPos - 40);
+      const resBadOffset = await extractBackupJsonFromZip(badLocatorOffset.buffer);
+      expect(resBadOffset.ok).toBe(false);
+
+      // 3) Sprzeczność między EOCD a rekordem ZIP64 (EOCD podaje 1 wpis, ZIP64 podaje 2 wpisy)
+      const mismatchedCounts = baseZip64.slice();
+      writeU16(mismatchedCounts, eocdPos + 8, 1);
+      writeU16(mismatchedCounts, eocdPos + 10, 1);
+      writeU64(mismatchedCounts, zip64EocdOffset + 24, 2);
+      writeU64(mismatchedCounts, zip64EocdOffset + 32, 2);
+      const resMismatch = await extractBackupJsonFromZip(mismatchedCounts.buffer);
+      expect(resMismatch.ok).toBe(false);
+
+      // 4) Wieloczęściowe archiwum ZIP64 (totalDisks = 2 w lokalizatorze)
+      const multiDisk = baseZip64.slice();
+      writeU32(multiDisk, eocdPos - 4, 2);
+      const resMultiDisk = await extractBackupJsonFromZip(multiDisk.buffer);
+      expect(resMultiDisk.ok).toBe(false);
+
+      // 5) Ucięty / uszkodzony blok extra 0x0001 w katalogu centralnym
+      const cdOffset = readU32(baseZip64, zip64EocdOffset + 48);
+      const cdFnLen = readU16(baseZip64, cdOffset + 28);
+      const cdExLen = readU16(baseZip64, cdOffset + 30);
+      const truncatedExtra = baseZip64.slice();
+      const extraBlockHeaderOffset = cdOffset + 46 + cdFnLen + (cdExLen - 28);
+      // Ustaw długość danych podpola 0x0001 na 8 zamiast wymaganych 24 bajtów
+      writeU16(truncatedExtra, extraBlockHeaderOffset + 2, 8);
+      const resTruncExtra = await extractBackupJsonFromZip(truncatedExtra.buffer);
+      expect(resTruncExtra.ok).toBe(false);
+
+      const inDb = await readIndexedDbStateOnly();
+      expect(inDb.state?.profile.fullName).toBe('Bezpieczny Stan ZIP64');
+    });
+
+    it('natychmiast przerywa próby wymuszenia nadmiernej pracy parsera lub gigantycznej alokacji ZIP64', async () => {
+      const baseZip64 = buildSyntheticZip64Archive('{"app":"E-Sprawozdania"}');
+      const eocdPos = baseZip64.length - 22;
+      const zip64EocdOffset = readU32(baseZip64, eocdPos - 12);
+      const cdOffset = readU32(baseZip64, zip64EocdOffset + 48);
+      const cdFnLen = readU16(baseZip64, cdOffset + 28);
+      const cdExLen = readU16(baseZip64, cdOffset + 30);
+      const cdExtraDataOffset = cdOffset + 46 + cdFnLen + (cdExLen - 28) + 4;
+
+      // 1) Próba zadeklarowania ogromnej liczby wpisów (1 mld) w nagłówku ZIP64
+      const billionEntries = baseZip64.slice();
+      writeU64(billionEntries, zip64EocdOffset + 24, 1_000_000_000);
+      writeU64(billionEntries, zip64EocdOffset + 32, 1_000_000_000);
+      const t1 = performance.now();
+      const resEntries = await extractBackupJsonFromZip(billionEntries.buffer);
+      expect(resEntries.ok).toBe(false);
+      expect(performance.now() - t1).toBeLessThan(500);
+
+      // 2) Próba wymuszenia ogromnej alokacji poprzez 64-bitowy uncompSize (10 GiB oraz > MAX_SAFE_INTEGER)
+      const hugeUncomp = baseZip64.slice();
+      writeU64(hugeUncomp, cdExtraDataOffset, 10 * 1024 * 1024 * 1024);
+      const t2 = performance.now();
+      const resHuge = await extractBackupJsonFromZip(hugeUncomp.buffer);
+      expect(resHuge.ok).toBe(false);
+      expect(performance.now() - t2).toBeLessThan(500);
+
+      const unsafeIntUncomp = baseZip64.slice();
+      writeU32(unsafeIntUncomp, cdExtraDataOffset, 0xffffffff);
+      writeU32(unsafeIntUncomp, cdExtraDataOffset + 4, 0x7fffffff);
+      const t3 = performance.now();
+      const resUnsafe = await extractBackupJsonFromZip(unsafeIntUncomp.buffer);
+      expect(resUnsafe.ok).toBe(false);
+      expect(performance.now() - t3).toBeLessThan(500);
+
+      // 3) Próba zadeklarowania ogromnego cdSize (1 GiB) w rekordzie ZIP64
+      const hugeCdSize = baseZip64.slice();
+      writeU64(hugeCdSize, zip64EocdOffset + 40, 1024 * 1024 * 1024);
+      const t4 = performance.now();
+      const resHugeCd = await extractBackupJsonFromZip(hugeCdSize.buffer);
+      expect(resHugeCd.ok).toBe(false);
+      expect(performance.now() - t4).toBeLessThan(500);
+
+      // 4) Próba wstrzyknięcia podpola extra 0x0001 o rozmiarze 0 w LFH z wyzerowanym/sfałszowanym rozmiarem
+      const lfhFnLen = readU16(baseZip64, 26);
+      const lfhExLen = readU16(baseZip64, 28);
+      const malformedLfhExtra = baseZip64.slice();
+      const lfhExtraOffset = 30 + lfhFnLen + (lfhExLen - 20);
+      writeU16(malformedLfhExtra, lfhExtraOffset + 2, 0);
+      const t5 = performance.now();
+      const resLfhZeroExtra = await extractBackupJsonFromZip(malformedLfhExtra.buffer);
+      expect(resLfhZeroExtra.ok).toBe(false);
+      expect(performance.now() - t5).toBeLessThan(500);
+    });
+  });
 });

@@ -184,10 +184,10 @@ export const AboutView: React.FC<AboutViewProps> = ({
               <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <FileCheck2 className="w-4 h-4 text-blue-900 shrink-0" />
-                  <span>6 typów szkolnych dokumentów</span>
+                  <span>7 typów szkolnych dokumentów</span>
                 </div>
                 <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                  Karty efektów nauczania, zbiorcze sprawozdania koordynatorów, karty informacyjne nauczyciela, podsumowania dla 6 ról specjalistów oraz robocze załączniki klasyfikacyjne: uzasadnienie nieklasyfikowania (I półrocze / roczne) i uzasadnienie oceny niedostatecznej.
+                  Karty efektów nauczania, zbiorcze sprawozdania koordynatorów, karty informacyjne nauczyciela, podsumowania dla 6 ról specjalistów, protokoły z posiedzeń Rady Pedagogicznej oraz robocze załączniki klasyfikacyjne: uzasadnienie nieklasyfikowania (I półrocze / roczne) i uzasadnienie oceny niedostatecznej.
                 </p>
               </div>
 

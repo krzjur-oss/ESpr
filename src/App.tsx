@@ -39,6 +39,7 @@ import { TopBar } from './components/TopBar';
 import { EfektyNauczaniaForm } from './components/forms/EfektyNauczaniaForm';
 import { KartaInformacyjnaForm } from './components/forms/KartaInformacyjnaForm';
 import { PodsumowanieSpecjalistyForm } from './components/forms/PodsumowanieSpecjalistyForm';
+import { ProtokolRadyPedagogicznejForm } from './components/forms/ProtokolRadyPedagogicznejForm';
 import { UzasadnienieNdstForm } from './components/forms/UzasadnienieNdstForm';
 import { UzasadnienieNieklasyfikowaniaForm } from './components/forms/UzasadnienieNieklasyfikowaniaForm';
 import { ZbiorczeEfektyForm } from './components/forms/ZbiorczeEfektyForm';
@@ -68,6 +69,7 @@ import {
   TemplateSectionCategory,
 } from './types/reports';
 import {
+  buildProtokolTitle,
   clearDocumentFields,
   cloneDocumentsForNewSchoolYear,
   createDocumentByType,
@@ -417,7 +419,9 @@ export default function App() {
       const roleLabel =
         doc.type === 'podsumowanie_specjalisty'
           ? SPECIALIST_ROLE_LABELS[doc.role].toLowerCase()
-          : '';
+          : doc.type === 'protokol_rady_pedagogicznej'
+            ? `${doc.protocolNumber} ${doc.meetingType} ${doc.chairpersonName} ${doc.recorderName}`.toLowerCase()
+            : '';
       return (
         title.includes(q) ||
         typeLabel.includes(q) ||
@@ -572,6 +576,13 @@ export default function App() {
             return {
               ...base,
               teacherName: prev.profile.fullName || base.teacherName,
+            };
+          }
+          if (base.type === 'protokol_rady_pedagogicznej') {
+            return {
+              ...base,
+              recorderName: prev.profile.fullName || base.recorderName,
+              title: buildProtokolTitle(base),
             };
           }
           return {
@@ -2400,6 +2411,20 @@ export default function App() {
                           )}
                           {activeDoc.type === 'uzasadnienie_ndst' && (
                             <UzasadnienieNdstForm
+                              doc={activeDoc}
+                              profile={state.profile}
+                              availableYears={availableYears}
+                              onChange={handleUpdateDocument}
+                              onToggleLock={() => handleToggleDocumentLock(activeDoc.id)}
+                              onRequestReset={() => {
+                                if (!activeDoc.isLocked) {
+                                  setConfirmDialog({ kind: 'reset_doc', doc: activeDoc });
+                                }
+                              }}
+                            />
+                          )}
+                          {activeDoc.type === 'protokol_rady_pedagogicznej' && (
+                            <ProtokolRadyPedagogicznejForm
                               doc={activeDoc}
                               profile={state.profile}
                               availableYears={availableYears}

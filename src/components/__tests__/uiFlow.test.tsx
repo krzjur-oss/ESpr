@@ -9,6 +9,7 @@ import { ExportSupervisionModal } from '../ExportSupervisionModal';
 import { ProfileView } from '../ProfileView';
 import { TemplatePickerModal } from '../TemplatePickerModal';
 import { TemplateTextareaField } from '../forms/FormPrimitives';
+import { ProtokolRadyPedagogicznejForm } from '../forms/ProtokolRadyPedagogicznejForm';
 import { ZbiorczeEfektyForm } from '../forms/ZbiorczeEfektyForm';
 import { createDocumentByType, createInitialAppState } from '../../utils/documentFactory';
 import { MAX_ZIP_ENTRY_BYTES } from '../../utils/importLimits';
@@ -533,5 +534,54 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
     const textarea = screen.getByLabelText('Uwagi o realizacji programu') as HTMLTextAreaElement;
     expect(textarea.tagName).toBe('TEXTAREA');
     expect(textarea.value).toBe('Przykładowy wpis');
+  });
+
+  it('ProtokolRadyPedagogicznejForm umożliwia edycję pól, dodawanie punktów obrad i załączników oraz respektuje blokadę', () => {
+    const base = createInitialAppState();
+    base.profile.fullName = 'Maria Protokolant';
+    base.profile.schoolName = 'LO nr 2';
+    const doc = createDocumentByType('protokol_rady_pedagogicznej', base.profile);
+    if (doc.type !== 'protokol_rady_pedagogicznej') throw new Error('Nieoczekiwany typ');
+
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <ProtokolRadyPedagogicznejForm
+        doc={doc}
+        profile={base.profile}
+        availableYears={['2025/2026']}
+        onChange={onChange}
+        onToggleLock={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    const nrInput = screen.getByPlaceholderText('np. 1') as HTMLInputElement;
+    fireEvent.change(nrInput, { target: { value: '7' } });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const afterNr = onChange.mock.calls[0]?.[0];
+    expect(afterNr?.protocolNumber).toBe('7');
+    expect(afterNr?.title).toContain('Protokół nr 7/');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj kolejny punkt obrad' }));
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange.mock.calls[1]?.[0]?.agendaPoints).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj załącznik' }));
+    expect(onChange).toHaveBeenCalledTimes(3);
+    expect(onChange.mock.calls[2]?.[0]?.attachments).toHaveLength(3);
+
+    rerender(
+      <ProtokolRadyPedagogicznejForm
+        doc={{ ...doc, isLocked: true }}
+        profile={base.profile}
+        availableYears={['2025/2026']}
+        onChange={onChange}
+        onToggleLock={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj kolejny punkt obrad' }));
+    expect(onChange).toHaveBeenCalledTimes(3);
   });
 });
