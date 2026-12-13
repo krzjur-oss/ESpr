@@ -5,6 +5,7 @@ import {
   DocumentType,
   EfektyNauczaniaDoc,
   KartaInformacyjnaDoc,
+  OpiniaFunkcjonowaniaUczniaDoc,
   PodsumowanieSpecjalistyDoc,
   ProtokolAgendaPoint,
   ProtokolAttachmentRow,
@@ -653,7 +654,73 @@ export function createDocumentByType(
       );
     case 'protokol_rady_pedagogicznej':
       return createProtokolRadyPedagogicznejDoc(profile, options?.schoolYear);
+    case 'opinia_funkcjonowania_ucznia':
+      return createOpiniaFunkcjonowaniaUczniaDoc(profile, options?.schoolYear);
   }
+}
+
+export const DEFAULT_OPINIA_BASIS =
+  'Obserwacje funkcjonowania ucznia na zajęciach edukacyjnych i w środowisku szkolnym, analiza szkolnej dokumentacji (np. arkuszy obserwacji, prac ucznia, dziennika), rozmowy z rodzicami/opiekunami prawnymi oraz ustalenia nauczycieli i specjalistów pracujących z uczniem.';
+
+export const DEFAULT_OPINIA_HOME_LIFE = 'Brak danych potwierdzonych w szkole';
+
+export function buildOpiniaTitle(doc: {
+  studentName: string;
+  className: string;
+}): string {
+  const student = doc.studentName.trim();
+  const cls = doc.className.trim();
+  if (student) {
+    return `Opinia o funkcjonowaniu ucznia · ${student}${cls ? ` (${cls})` : ''}`;
+  }
+  return `Opinia o funkcjonowaniu ucznia${cls ? ` · kl. ${cls}` : ''}`;
+}
+
+export function createOpiniaFunkcjonowaniaUczniaDoc(
+  profile: TeacherProfile,
+  schoolYearOverride?: string
+): OpiniaFunkcjonowaniaUczniaDoc {
+  const now = new Date().toISOString();
+  const schoolYear = schoolYearOverride?.trim() || profile.schoolYear;
+  const className = profile.homeroomClass || profile.classesList[0] || '';
+  const signatureDate = profile.signatureDate || getTodayPolishDate();
+  return {
+    id: createId(),
+    type: 'opinia_funkcjonowania_ucznia',
+    title: buildOpiniaTitle({ studentName: '', className }),
+    createdAt: now,
+    updatedAt: now,
+    schoolName: profile.schoolName,
+    schoolYear,
+    teacherName: profile.fullName,
+    issuePlaceAndDate: signatureDate,
+    recipientAcknowledgement: '',
+    studentName: '',
+    className,
+    opinionPurpose: '',
+    opinionBasis: DEFAULT_OPINIA_BASIS,
+    attachWopfu: false,
+    attachRewalidacja: false,
+    learningStrengths: '',
+    learningDifficulties: '',
+    tasksStrengths: '',
+    tasksDifficulties: '',
+    communicationStrengths: '',
+    communicationDifficulties: '',
+    motorStrengths: '',
+    motorDifficulties: '',
+    selfCareStrengths: '',
+    selfCareDifficulties: '',
+    homeLifeNotes: DEFAULT_OPINIA_HOME_LIFE,
+    socialStrengths: '',
+    socialDifficulties: '',
+    supportFormsAndScope: '',
+    supportPeriod: '',
+    supportEffects: '',
+    futureConclusions: '',
+    signatureDate,
+    isLocked: false,
+  };
 }
 
 export function duplicateDocument(doc: ReportDocument): ReportDocument {
@@ -853,6 +920,39 @@ export function clearDocumentFields(doc: ReportDocument, profile: TeacherProfile
         closingTime: '',
         attachments: createDefaultProtokolAttachments(),
       };
+
+    case 'opinia_funkcjonowania_ucznia':
+      return {
+        ...doc,
+        updatedAt: now,
+        isLocked: false,
+        title: buildOpiniaTitle({
+          studentName: doc.studentName,
+          className: doc.className,
+        }),
+        recipientAcknowledgement: '',
+        opinionPurpose: '',
+        opinionBasis: DEFAULT_OPINIA_BASIS,
+        attachWopfu: false,
+        attachRewalidacja: false,
+        learningStrengths: '',
+        learningDifficulties: '',
+        tasksStrengths: '',
+        tasksDifficulties: '',
+        communicationStrengths: '',
+        communicationDifficulties: '',
+        motorStrengths: '',
+        motorDifficulties: '',
+        selfCareStrengths: '',
+        selfCareDifficulties: '',
+        homeLifeNotes: DEFAULT_OPINIA_HOME_LIFE,
+        socialStrengths: '',
+        socialDifficulties: '',
+        supportFormsAndScope: '',
+        supportPeriod: '',
+        supportEffects: '',
+        futureConclusions: '',
+      };
   }
 }
 
@@ -1017,28 +1117,59 @@ export function cloneDocumentsForNewSchoolYear(
       return clone;
     }
 
-    // protokol_rady_pedagogicznej
-    if (options.mode === 'clean_base') {
-      clone.protocolNumber = '';
-      clone.meetingDate = '';
-      clone.startTime = '';
-      clone.endTime = '';
-      clone.presentCount = '';
-      clone.absentCount = '';
-      clone.quorumStatus = 'osiagnieto';
-      clone.openingAgendaChanges = '';
-      clone.agendaVoteFor = '';
-      clone.agendaVoteAgainst = '';
-      clone.agendaVoteAbstained = '';
-      clone.agendaPoints = createDefaultProtokolAgendaPoints();
-      clone.freeMotionsNotes = '';
-      clone.closingTime = '';
-      clone.attachments = createDefaultProtokolAttachments();
-    } else {
-      clone.agendaPoints = clone.agendaPoints.map((pt) => ({ ...pt, id: createId() }));
-      clone.attachments = clone.attachments.map((att) => ({ ...att, id: createId() }));
+    if (clone.type === 'protokol_rady_pedagogicznej') {
+      if (options.mode === 'clean_base') {
+        clone.protocolNumber = '';
+        clone.meetingDate = '';
+        clone.startTime = '';
+        clone.endTime = '';
+        clone.presentCount = '';
+        clone.absentCount = '';
+        clone.quorumStatus = 'osiagnieto';
+        clone.openingAgendaChanges = '';
+        clone.agendaVoteFor = '';
+        clone.agendaVoteAgainst = '';
+        clone.agendaVoteAbstained = '';
+        clone.agendaPoints = createDefaultProtokolAgendaPoints();
+        clone.freeMotionsNotes = '';
+        clone.closingTime = '';
+        clone.attachments = createDefaultProtokolAttachments();
+      } else {
+        clone.agendaPoints = clone.agendaPoints.map((pt) => ({ ...pt, id: createId() }));
+        clone.attachments = clone.attachments.map((att) => ({ ...att, id: createId() }));
+      }
+      clone.title = buildProtokolTitle(clone);
+      return clone;
     }
-    clone.title = buildProtokolTitle(clone);
+
+    // opinia_funkcjonowania_ucznia
+    if (options.mode === 'clean_base') {
+      clone.issuePlaceAndDate = signatureDate;
+      clone.recipientAcknowledgement = '';
+      clone.studentName = '';
+      clone.opinionPurpose = '';
+      clone.opinionBasis = DEFAULT_OPINIA_BASIS;
+      clone.attachWopfu = false;
+      clone.attachRewalidacja = false;
+      clone.learningStrengths = '';
+      clone.learningDifficulties = '';
+      clone.tasksStrengths = '';
+      clone.tasksDifficulties = '';
+      clone.communicationStrengths = '';
+      clone.communicationDifficulties = '';
+      clone.motorStrengths = '';
+      clone.motorDifficulties = '';
+      clone.selfCareStrengths = '';
+      clone.selfCareDifficulties = '';
+      clone.homeLifeNotes = DEFAULT_OPINIA_HOME_LIFE;
+      clone.socialStrengths = '';
+      clone.socialDifficulties = '';
+      clone.supportFormsAndScope = '';
+      clone.supportPeriod = '';
+      clone.supportEffects = '';
+      clone.futureConclusions = '';
+    }
+    clone.title = buildOpiniaTitle(clone);
     return clone;
   });
 }

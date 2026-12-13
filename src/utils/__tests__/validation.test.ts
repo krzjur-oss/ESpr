@@ -23,10 +23,11 @@ const ALL_DOC_TYPES: DocumentType[] = [
   'uzasadnienie_nieklasyfikowania',
   'uzasadnienie_ndst',
   'protokol_rady_pedagogicznej',
+  'opinia_funkcjonowania_ucznia',
 ];
 
 describe('Group A: Walidacja i sanitizacja', () => {
-  it('akceptuje poprawne dokumenty wszystkich 7 typów', () => {
+  it('akceptuje poprawne dokumenty wszystkich 8 typów', () => {
     const profile = createDefaultProfile();
     profile.fullName = 'Anna Nowak';
     profile.schoolName = 'SP nr 1';
@@ -37,9 +38,9 @@ describe('Group A: Walidacja i sanitizacja', () => {
     }
 
     const sanitized = sanitizeDocuments(docs, profile);
-    expect(sanitized).toHaveLength(7);
+    expect(sanitized).toHaveLength(8);
     expect(sanitized.map((d) => d.type)).toEqual(ALL_DOC_TYPES);
-    expect(new Set(sanitized.map((d) => d.id)).size).toBe(7);
+    expect(new Set(sanitized.map((d) => d.id)).size).toBe(8);
   });
 
   it('uzupełnia brakujące pola w niekompletnym dokumencie bez wyjątku', () => {
@@ -290,6 +291,39 @@ describe('Group A: Walidacja i sanitizacja', () => {
     if (truncatedRes.ok) {
       expect(truncatedRes.truncatedFieldsCount).toBe(1);
       expect(truncatedRes.warnings).toContain('Obcięto 1 pól dłuższych niż 100 000 znaków.');
+    }
+  });
+
+  it('sanitizuje niekompletne i błędne pola w dokumencie opinia_funkcjonowania_ucznia', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Anna Wychowawca';
+    profile.homeroomClass = '5B';
+
+    const sanitized = sanitizeDocuments(
+      [
+        {
+          type: 'opinia_funkcjonowania_ucznia',
+          studentName: 'Alicja Nowak',
+          className: 123,
+          attachWopfu: true,
+          attachRewalidacja: 'niepoprawne',
+          learningStrengths: 'Bardzo dobra pamięć słuchowa.',
+        },
+      ],
+      profile
+    );
+
+    expect(sanitized).toHaveLength(1);
+    const doc = sanitized[0];
+    expect(doc?.type).toBe('opinia_funkcjonowania_ucznia');
+    if (doc?.type === 'opinia_funkcjonowania_ucznia') {
+      expect(doc.studentName).toBe('Alicja Nowak');
+      expect(doc.className).toBe('5B');
+      expect(doc.attachWopfu).toBe(true);
+      expect(doc.attachRewalidacja).toBe(false);
+      expect(doc.learningStrengths).toBe('Bardzo dobra pamięć słuchowa.');
+      expect(doc.homeLifeNotes).toBe('Brak danych potwierdzonych w szkole');
+      expect(doc.opinionBasis).toContain('Obserwacje funkcjonowania ucznia');
     }
   });
 });

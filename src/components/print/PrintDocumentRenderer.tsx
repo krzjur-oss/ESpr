@@ -8,6 +8,7 @@ import {
   CURRICULUM_STATUS_LABELS,
   EfektyNauczaniaDoc,
   KartaInformacyjnaDoc,
+  OpiniaFunkcjonowaniaUczniaDoc,
   PodsumowanieSpecjalistyDoc,
   ProtokolRadyPedagogicznejDoc,
   ReportDocument,
@@ -17,7 +18,7 @@ import {
   ZbiorczeEfektyDoc,
 } from '../../types/reports';
 import { compareClassNames } from '../../utils/classSorting';
-import { stripTrailingPercent } from '../../utils/documentFactory';
+import { DEFAULT_OPINIA_BASIS, stripTrailingPercent } from '../../utils/documentFactory';
 
 interface PrintDocumentRendererProps {
   doc: ReportDocument;
@@ -1218,6 +1219,289 @@ const ProtokolRadyPedagogicznejPrint: React.FC<{
   );
 };
 
+const OpiniaSubfieldPrint: React.FC<{
+  label: string;
+  value: string;
+}> = ({ label, value }) => (
+  <p className="pl-4">
+    <span>- {label}: </span>
+    {value.trim() ? (
+      <span className="whitespace-pre-line font-normal text-slate-950">{value.trim()}</span>
+    ) : (
+      <DottedFill
+        value=""
+        minDots="........................................................................................"
+      />
+    )}
+  </p>
+);
+
+const OpiniaFunkcjonowaniaUczniaPrint: React.FC<{
+  doc: OpiniaFunkcjonowaniaUczniaDoc;
+}> = ({ doc }) => {
+  const areaRows: Array<{
+    code: string;
+    heading: string;
+    strengths: string;
+    difficulties: string;
+  }> = [
+    {
+      code: 'a)',
+      heading: 'Uczenie się i stosowanie wiedzy:',
+      strengths: doc.learningStrengths,
+      difficulties: doc.learningDifficulties,
+    },
+    {
+      code: 'b)',
+      heading:
+        'Ogólne zadania i obowiązki (podejmowanie i realizacja zadań, samodzielność, organizacja pracy):',
+      strengths: doc.tasksStrengths,
+      difficulties: doc.tasksDifficulties,
+    },
+    {
+      code: 'c)',
+      heading: 'Porozumiewanie się (rozumienie i tworzenie komunikatów werbalnych i niewerbalnych):',
+      strengths: doc.communicationStrengths,
+      difficulties: doc.communicationDifficulties,
+    },
+    {
+      code: 'd)',
+      heading: 'Motoryka i mobilność (w tym aktywność manualna, sprawność ruchowa):',
+      strengths: doc.motorStrengths,
+      difficulties: doc.motorDifficulties,
+    },
+    {
+      code: 'e)',
+      heading:
+        'Dbanie o siebie i samodzielność (utrzymywanie porządku wokół siebie, dbanie o mienie i bezpieczeństwo):',
+      strengths: doc.selfCareStrengths,
+      difficulties: doc.selfCareDifficulties,
+    },
+  ];
+
+  const basisText = doc.opinionBasis.trim() || DEFAULT_OPINIA_BASIS;
+
+  return (
+    <article className="a4-sheet font-serif-doc text-slate-950">
+      {/* Top two-column header */}
+      <div className="print-avoid-break grid grid-cols-2 gap-8 text-[11px] leading-[1.4] mb-5">
+        <div>
+          <p>
+            <DottedFill
+              value={doc.issuePlaceAndDate}
+              minDots="......................................................"
+            />
+          </p>
+          <p className="text-[9.5px] text-slate-600 mt-0.5">
+            (miejscowość i data sporządzenia / wydania)
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <p className="text-slate-500 tracking-wider">
+              ......................................................
+            </p>
+            <p className="text-[9.5px] text-slate-600 mt-0.5">(pieczęć szkoły / placówki)</p>
+            {doc.schoolName.trim() && (
+              <p className="text-[9.5px] text-slate-700 mt-0.5">{doc.schoolName.trim()}</p>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[10.5px] text-slate-900">Otrzymał/a (kopię):</p>
+            <p className="mt-1.5">
+              <DottedFill
+                value={doc.recipientAcknowledgement}
+                minDots="......................................................"
+              />
+            </p>
+            <p className="text-[9.5px] text-slate-600 mt-0.5">
+              (podpis rodzica/opiekuna prawnego lub pełnoletniego ucznia, data)
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Title */}
+      <header className="text-center mb-4 print-avoid-break">
+        <h1 className="text-[13.5px] font-bold uppercase tracking-wide text-slate-950">
+          OPINIA O FUNKCJONOWANIU UCZNIA W SZKOLE
+        </h1>
+      </header>
+
+      <div className="space-y-3.5 text-[11px] leading-[1.48] text-slate-950">
+        {/* 1. Dane ucznia */}
+        <div className="print-avoid-break space-y-1">
+          <p className="font-bold">1. Dane ucznia:</p>
+          <p className="pl-4">
+            Imię i nazwisko:{' '}
+            <DottedFill
+              value={doc.studentName}
+              minDots=".........................................................................................................."
+            />
+          </p>
+          <p className="pl-4">
+            Klasa / oddział:{' '}
+            <DottedFill
+              value={doc.className}
+              minDots=".........................................................................................................."
+            />
+          </p>
+          <div className="pl-4">
+            <p>
+              Cel sporządzenia opinii (np. na potrzeby postępowania przed zespołem orzekającym w
+              ............................................):
+            </p>
+            <p className="mt-0.5">
+              {doc.opinionPurpose.trim() ? (
+                <span className="whitespace-pre-line">{doc.opinionPurpose.trim()}</span>
+              ) : (
+                <DottedFill
+                  value=""
+                  minDots="............................................................................................................................."
+                />
+              )}
+            </p>
+          </div>
+        </div>
+
+        {/* 2. Podstawa opracowania opinii */}
+        <div className="print-avoid-break space-y-1.5">
+          <p className="font-bold">2. Podstawa opracowania opinii:</p>
+          <p className="pl-4 whitespace-pre-line text-justify">{basisText}</p>
+          <p className="pl-4 text-[10px] text-slate-700 italic">
+            [Jeśli uczeń jest objęty kształceniem specjalnym – dołącza się aktualną WOPFU; jeśli
+            zajęciami rewalidacyjno-wychowawczymi – aktualną okresową ocenę funkcjonowania.]
+          </p>
+          {(doc.attachWopfu || doc.attachRewalidacja) && (
+            <div className="pl-4 space-y-0.5 pt-0.5">
+              {doc.attachWopfu && (
+                <PrintCheckbox
+                  checked={true}
+                  label="Dołączono aktualną WOPFU (uczeń objęty kształceniem specjalnym)."
+                />
+              )}
+              {doc.attachRewalidacja && (
+                <PrintCheckbox
+                  checked={true}
+                  label="Dołączono aktualną okresową ocenę funkcjonowania (zajęcia rewalidacyjno-wychowawcze)."
+                />
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 3. Funkcjonowanie ucznia w obszarach aktywności i uczestnictwa */}
+        <div className="space-y-2">
+          <p className="font-bold print-avoid-break">
+            3. Funkcjonowanie ucznia w obszarach aktywności i uczestnictwa (z uwzględnieniem mocnych
+            stron, uzdolnień i trudności):
+          </p>
+
+          {areaRows.map((area) => (
+            <div key={area.code} className="print-avoid-break pl-3 space-y-0.5">
+              <p className="font-medium">
+                {area.code} {area.heading}
+              </p>
+              <OpiniaSubfieldPrint label="Mocne strony / uzdolnienia" value={area.strengths} />
+              <OpiniaSubfieldPrint
+                label="Trudności i warunki sprzyjające lepszemu funkcjonowaniu"
+                value={area.difficulties}
+              />
+            </div>
+          ))}
+
+          {/* 3f */}
+          <div className="print-avoid-break pl-3 space-y-0.5">
+            <p className="font-medium">
+              f) Życie domowe (wyłącznie fakty potwierdzone w kontakcie z rodzicami/opiekunami ze
+              wskazaniem źródła; w przypadku braku wiarygodnych informacji – wpis: „Brak danych
+              potwierdzonych w szkole”):
+            </p>
+            <p className="pl-4">
+              {doc.homeLifeNotes.trim() ? (
+                <span className="whitespace-pre-line">{doc.homeLifeNotes.trim()}</span>
+              ) : (
+                <DottedFill
+                  value=""
+                  minDots="............................................................................................................................."
+                />
+              )}
+            </p>
+          </div>
+
+          {/* 3g */}
+          <div className="print-avoid-break pl-3 space-y-0.5">
+            <p className="font-medium">
+              g) Relacje i funkcjonowanie w społeczności szkolnej i lokalnej (współpraca z
+              rówieśnikami i dorosłymi, przestrzeganie norm i zasad):
+            </p>
+            <OpiniaSubfieldPrint
+              label="Mocne strony / uzdolnienia"
+              value={doc.socialStrengths}
+            />
+            <OpiniaSubfieldPrint
+              label="Trudności i warunki sprzyjające lepszemu funkcjonowaniu"
+              value={doc.socialDifficulties}
+            />
+          </div>
+        </div>
+
+        {/* 4. Działania podjęte przez nauczycieli i specjalistów oraz udzielone wsparcie */}
+        <div className="print-avoid-break space-y-1">
+          <p className="font-bold">
+            4. Działania podjęte przez nauczycieli i specjalistów oraz udzielone wsparcie:
+          </p>
+          <OpiniaSubfieldPrint
+            label="Formy i zakres pomocy (np. pomoc psychologiczno-pedagogiczna, WWR, dostosowania wymagań)"
+            value={doc.supportFormsAndScope}
+          />
+          <OpiniaSubfieldPrint label="Okres udzielania wsparcia" value={doc.supportPeriod} />
+          <OpiniaSubfieldPrint
+            label="Efekty podjętych działań (co przyniosło poprawę, a jakie trudności nadal się utrzymują)"
+            value={doc.supportEffects}
+          />
+        </div>
+
+        {/* 5. Wnioski dotyczące dalszej pracy z uczniem w szkole */}
+        <div className="print-avoid-break space-y-1">
+          <p className="font-bold">5. Wnioski dotyczące dalszej pracy z uczniem w szkole:</p>
+          <p className="pl-3">
+            {doc.futureConclusions.trim() ? (
+              <span className="whitespace-pre-line">{doc.futureConclusions.trim()}</span>
+            ) : (
+              <DottedFill
+                value=""
+                minDots="............................................................................................................................."
+              />
+            )}
+          </p>
+        </div>
+      </div>
+
+      {/* Bottom signatures */}
+      <div className="print-avoid-break mt-10 grid grid-cols-2 gap-10 text-[10.5px] text-slate-950">
+        <div className="text-center">
+          <p className="text-slate-500 tracking-wider">
+            ......................................................
+          </p>
+          <p className="mt-1">(podpis wychowawcy / nauczyciela / specjalisty)</p>
+          {doc.teacherName.trim() && (
+            <p className="text-[10px] text-slate-600 mt-0.5">{doc.teacherName.trim()}</p>
+          )}
+        </div>
+        <div className="text-center">
+          <p className="text-slate-500 tracking-wider">
+            ......................................................
+          </p>
+          <p className="mt-1">(podpis dyrektora szkoły)</p>
+        </div>
+      </div>
+    </article>
+  );
+};
+
 export const PrintDocumentRenderer: React.FC<PrintDocumentRendererProps> = ({
   doc,
   isLast = true,
@@ -1234,6 +1518,9 @@ export const PrintDocumentRenderer: React.FC<PrintDocumentRendererProps> = ({
       {doc.type === 'uzasadnienie_ndst' && <UzasadnienieNdstPrint doc={doc} />}
       {doc.type === 'protokol_rady_pedagogicznej' && (
         <ProtokolRadyPedagogicznejPrint doc={doc} />
+      )}
+      {doc.type === 'opinia_funkcjonowania_ucznia' && (
+        <OpiniaFunkcjonowaniaUczniaPrint doc={doc} />
       )}
     </div>
   );

@@ -380,6 +380,19 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
                 7. Protokół z posiedzenia Rady Pedagogicznej
               </button>
             </div>
+
+            <div className="border-t border-slate-100 my-1 pt-1">
+              <p className="px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                8. Opinie o uczniach (poradnia / zespół orzekający):
+              </p>
+              <button
+                type="button"
+                onClick={() => handleCreate('opinia_funkcjonowania_ucznia')}
+                className="w-full rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-900 transition-colors cursor-pointer"
+              >
+                8. Opinia o funkcjonowaniu ucznia w szkole
+              </button>
+            </div>
           </div>
         )}
       </div>

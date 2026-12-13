@@ -9,6 +9,7 @@ import { ExportSupervisionModal } from '../ExportSupervisionModal';
 import { ProfileView } from '../ProfileView';
 import { TemplatePickerModal } from '../TemplatePickerModal';
 import { TemplateTextareaField } from '../forms/FormPrimitives';
+import { OpiniaFunkcjonowaniaUczniaForm } from '../forms/OpiniaFunkcjonowaniaUczniaForm';
 import { ProtokolRadyPedagogicznejForm } from '../forms/ProtokolRadyPedagogicznejForm';
 import { ZbiorczeEfektyForm } from '../forms/ZbiorczeEfektyForm';
 import { createDocumentByType, createInitialAppState } from '../../utils/documentFactory';
@@ -582,6 +583,62 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Dodaj kolejny punkt obrad' }));
+    expect(onChange).toHaveBeenCalledTimes(3);
+  });
+
+  it('OpiniaFunkcjonowaniaUczniaForm aktualizuje dane ucznia, opcję WOPFU, wpis o życiu domowym i respektuje blokadę', () => {
+    const base = createInitialAppState();
+    base.profile.fullName = 'Anna Wychowawca';
+    base.profile.schoolName = 'SP nr 4';
+    const doc = createDocumentByType('opinia_funkcjonowania_ucznia', base.profile);
+    if (doc.type !== 'opinia_funkcjonowania_ucznia') throw new Error('Nieoczekiwany typ');
+
+    const onChange = vi.fn();
+    const onOpenPicker = vi.fn();
+    const { rerender } = render(
+      <OpiniaFunkcjonowaniaUczniaForm
+        doc={{ ...doc, homeLifeNotes: 'Własna notatka z rozmowy.' }}
+        profile={base.profile}
+        availableYears={['2025/2026']}
+        onChange={onChange}
+        onOpenConclusionsPicker={onOpenPicker}
+        onToggleLock={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    const studentInput = screen.getByPlaceholderText('np. Jan Kowalski') as HTMLInputElement;
+    fireEvent.change(studentInput, { target: { value: 'Zofia Wiśniewska' } });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]?.[0]?.studentName).toBe('Zofia Wiśniewska');
+    expect(onChange.mock.calls[0]?.[0]?.title).toContain('Zofia Wiśniewska');
+
+    const wopfuCheckbox = screen.getByLabelText(/aktualną WOPFU/i) as HTMLInputElement;
+    fireEvent.click(wopfuCheckbox);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange.mock.calls[1]?.[0]?.attachWopfu).toBe(true);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Wstaw: „Brak danych potwierdzonych w szkole”/i })
+    );
+    expect(onChange).toHaveBeenCalledTimes(3);
+    expect(onChange.mock.calls[2]?.[0]?.homeLifeNotes).toBe('Brak danych potwierdzonych w szkole');
+
+    rerender(
+      <OpiniaFunkcjonowaniaUczniaForm
+        doc={{ ...doc, homeLifeNotes: 'Własna notatka z rozmowy.', isLocked: true }}
+        profile={base.profile}
+        availableYears={['2025/2026']}
+        onChange={onChange}
+        onOpenConclusionsPicker={onOpenPicker}
+        onToggleLock={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Wstaw: „Brak danych potwierdzonych w szkole”/i })
+    );
     expect(onChange).toHaveBeenCalledTimes(3);
   });
 });

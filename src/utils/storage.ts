@@ -15,6 +15,7 @@ import {
   NdstNextSemesterActionKey,
   NdstObservationKey,
   NdstTeacherActionKey,
+  OpiniaFunkcjonowaniaUczniaDoc,
   PodsumowanieSpecjalistyDoc,
   ProtokolAgendaPoint,
   ProtokolAttachmentRow,
@@ -134,6 +135,7 @@ export const VALID_DOC_TYPES = new Set<string>([
   'uzasadnienie_nieklasyfikowania',
   'uzasadnienie_ndst',
   'protokol_rady_pedagogicznej',
+  'opinia_funkcjonowania_ucznia',
 ]);
 
 function isPlainObject(val: unknown): val is Record<string, unknown> {
@@ -750,6 +752,47 @@ function sanitizeSingleDocument(
         closingTitle: str(raw.closingTitle, def.closingTitle, MAX_SHORT_LENGTH),
         closingTime: str(raw.closingTime, def.closingTime, 32),
         attachments: sanitizeProtokolAttachments(raw.attachments, def.attachments, stats),
+      };
+    }
+    case 'opinia_funkcjonowania_ucznia': {
+      const def = base as OpiniaFunkcjonowaniaUczniaDoc;
+      return {
+        ...def,
+        ...common,
+        type: 'opinia_funkcjonowania_ucznia',
+        teacherName: str(raw.teacherName, def.teacherName, MAX_SHORT_LENGTH),
+        issuePlaceAndDate: str(raw.issuePlaceAndDate, def.issuePlaceAndDate, MAX_SHORT_LENGTH),
+        recipientAcknowledgement: str(
+          raw.recipientAcknowledgement,
+          def.recipientAcknowledgement,
+          MAX_SHORT_LENGTH
+        ),
+        studentName: str(raw.studentName, def.studentName, MAX_SHORT_LENGTH),
+        className: str(raw.className, def.className, 64),
+        opinionPurpose: str(raw.opinionPurpose, def.opinionPurpose),
+        opinionBasis: str(raw.opinionBasis, def.opinionBasis),
+        attachWopfu: asBool(raw.attachWopfu, def.attachWopfu),
+        attachRewalidacja: asBool(raw.attachRewalidacja, def.attachRewalidacja),
+        learningStrengths: str(raw.learningStrengths, def.learningStrengths),
+        learningDifficulties: str(raw.learningDifficulties, def.learningDifficulties),
+        tasksStrengths: str(raw.tasksStrengths, def.tasksStrengths),
+        tasksDifficulties: str(raw.tasksDifficulties, def.tasksDifficulties),
+        communicationStrengths: str(raw.communicationStrengths, def.communicationStrengths),
+        communicationDifficulties: str(
+          raw.communicationDifficulties,
+          def.communicationDifficulties
+        ),
+        motorStrengths: str(raw.motorStrengths, def.motorStrengths),
+        motorDifficulties: str(raw.motorDifficulties, def.motorDifficulties),
+        selfCareStrengths: str(raw.selfCareStrengths, def.selfCareStrengths),
+        selfCareDifficulties: str(raw.selfCareDifficulties, def.selfCareDifficulties),
+        homeLifeNotes: str(raw.homeLifeNotes, def.homeLifeNotes),
+        socialStrengths: str(raw.socialStrengths, def.socialStrengths),
+        socialDifficulties: str(raw.socialDifficulties, def.socialDifficulties),
+        supportFormsAndScope: str(raw.supportFormsAndScope, def.supportFormsAndScope),
+        supportPeriod: str(raw.supportPeriod, def.supportPeriod, MAX_SHORT_LENGTH),
+        supportEffects: str(raw.supportEffects, def.supportEffects),
+        futureConclusions: str(raw.futureConclusions, def.futureConclusions),
       };
     }
   }

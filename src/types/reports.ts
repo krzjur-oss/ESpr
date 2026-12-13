@@ -9,7 +9,8 @@ export type DocumentType =
   | 'podsumowanie_specjalisty'
   | 'uzasadnienie_nieklasyfikowania'
   | 'uzasadnienie_ndst'
-  | 'protokol_rady_pedagogicznej';
+  | 'protokol_rady_pedagogicznej'
+  | 'opinia_funkcjonowania_ucznia';
 
 export type CurriculumStatus = 'na_biezaco' | 'opoznienie' | 'wyprzedzenie';
 
@@ -328,6 +329,44 @@ export interface ProtokolRadyPedagogicznejDoc {
   isLocked?: boolean;
 }
 
+export interface OpiniaFunkcjonowaniaUczniaDoc {
+  id: string;
+  type: 'opinia_funkcjonowania_ucznia';
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  schoolName: string;
+  schoolYear: string;
+  teacherName: string;
+  issuePlaceAndDate: string;
+  recipientAcknowledgement: string;
+  studentName: string;
+  className: string;
+  opinionPurpose: string;
+  opinionBasis: string;
+  attachWopfu: boolean;
+  attachRewalidacja: boolean;
+  learningStrengths: string;
+  learningDifficulties: string;
+  tasksStrengths: string;
+  tasksDifficulties: string;
+  communicationStrengths: string;
+  communicationDifficulties: string;
+  motorStrengths: string;
+  motorDifficulties: string;
+  selfCareStrengths: string;
+  selfCareDifficulties: string;
+  homeLifeNotes: string;
+  socialStrengths: string;
+  socialDifficulties: string;
+  supportFormsAndScope: string;
+  supportPeriod: string;
+  supportEffects: string;
+  futureConclusions: string;
+  signatureDate: string;
+  isLocked?: boolean;
+}
+
 export type ReportDocument =
   | EfektyNauczaniaDoc
   | ZbiorczeEfektyDoc
@@ -335,7 +374,8 @@ export type ReportDocument =
   | PodsumowanieSpecjalistyDoc
   | UzasadnienieNieklasyfikowaniaDoc
   | UzasadnienieNdstDoc
-  | ProtokolRadyPedagogicznejDoc;
+  | ProtokolRadyPedagogicznejDoc
+  | OpiniaFunkcjonowaniaUczniaDoc;
 
 export type MainTab =
   | 'kreator'
@@ -414,6 +454,7 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   uzasadnienie_nieklasyfikowania: 'Uzasadnienie nieklasyfikowania ucznia',
   uzasadnienie_ndst: 'Uzasadnienie oceny niedostatecznej',
   protokol_rady_pedagogicznej: 'Protokół z posiedzenia Rady Pedagogicznej',
+  opinia_funkcjonowania_ucznia: 'Opinia o funkcjonowaniu ucznia w szkole',
 };
 
 export const SPECIALIST_ROLE_LABELS: Record<SpecialistRole, string> = {

@@ -54,6 +54,7 @@ const ALL_DOC_TYPES: DocumentType[] = [
   'uzasadnienie_nieklasyfikowania',
   'uzasadnienie_ndst',
   'protokol_rady_pedagogicznej',
+  'opinia_funkcjonowania_ucznia',
 ];
 
 describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
@@ -117,7 +118,7 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
     expect(findSubjectAssignment(profile, 'Matematyka', '7B')?.programNumber).toBe('PROG-7B');
 
     const created = ALL_DOC_TYPES.map((type) => createDocumentByType(type, profile));
-    expect(created).toHaveLength(7);
+    expect(created).toHaveLength(8);
 
     const source = created[0]!;
     source.isLocked = true;
@@ -1078,5 +1079,146 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
       expect(rolledDoc.protocolNumber).toBe('');
       expect(rolledDoc.meetingDate).toBe('');
     }
+  });
+
+  it('tworzy, czyści, przenosi, sortuje po klasie i renderuje na A4 Opinię o funkcjonowaniu ucznia w szkole', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Ewa Wychowawca';
+    profile.schoolName = 'SP nr 7 w Poznaniu';
+    profile.schoolYear = '2025/2026';
+    profile.homeroomClass = '5B';
+
+    const doc = createDocumentByType('opinia_funkcjonowania_ucznia', profile);
+    if (doc.type !== 'opinia_funkcjonowania_ucznia') {
+      throw new Error('Nieoczekiwany typ');
+    }
+
+    doc.issuePlaceAndDate = 'Poznań, 15.01.2026 r.';
+    doc.studentName = 'Piotr Zieliński <script>alert(1)</script>';
+    doc.className = '5B';
+    doc.opinionPurpose = 'Na potrzeby zespołu orzekającego w PPP nr 2';
+    doc.attachWopfu = true;
+    doc.learningStrengths = 'Sprawnie analizuje treści matematyczne.';
+    doc.learningDifficulties = 'Wymaga wydłużonego czasu pracy.';
+    doc.tasksStrengths = 'Chętnie podejmuje zadania zespołowe.';
+    doc.communicationStrengths = 'Komunikuje potrzeby adekwatnie do sytuacji.';
+    doc.motorStrengths = 'Dobra koordynacja wzrokowo-ruchowa.';
+    doc.selfCareStrengths = 'Dba o porządek na stanowisku pracy.';
+    doc.socialStrengths = 'Współpracuje z rówieśnikami w grupie.';
+    doc.supportFormsAndScope = 'Zajęcia korekcyjno-kompensacyjne 1 godz./tydz.';
+    doc.supportPeriod = 'od IX 2025 r.';
+    doc.supportEffects = 'Poprawa koncentracji podczas zadań pisemnych.';
+    doc.futureConclusions = 'Kontynuować dostosowanie wymagań edukacyjnych.';
+
+    const html = renderToStaticMarkup(React.createElement(PrintDocumentRenderer, { doc }));
+    expect(html).toContain('OPINIA O FUNKCJONOWANIU UCZNIA W SZKOLE');
+    expect(html).toContain('(miejscowość i data sporządzenia / wydania)');
+    expect(html).toContain('(pieczęć szkoły / placówki)');
+    expect(html).toContain('Otrzymał/a (kopię):');
+    expect(html).toContain('(podpis rodzica/opiekuna prawnego lub pełnoletniego ucznia, data)');
+    expect(html).toContain('1. Dane ucznia:');
+    expect(html).toContain('2. Podstawa opracowania opinii:');
+    expect(html).toContain('Dołączono aktualną WOPFU');
+    expect(html).toContain('3. Funkcjonowanie ucznia w obszarach aktywności i uczestnictwa');
+    expect(html).toContain('a) Uczenie się i stosowanie wiedzy:');
+    expect(html).toContain('b) Ogólne zadania i obowiązki');
+    expect(html).toContain('c) Porozumiewanie się');
+    expect(html).toContain('d) Motoryka i mobilność');
+    expect(html).toContain('e) Dbanie o siebie i samodzielność');
+    expect(html).toContain('f) Życie domowe');
+    expect(html).toContain('Brak danych potwierdzonych w szkole');
+    expect(html).toContain('g) Relacje i funkcjonowanie w społeczności szkolnej i lokalnej');
+    expect(html).toContain('4. Działania podjęte przez nauczycieli i specjalistów oraz udzielone wsparcie:');
+    expect(html).toContain('5. Wnioski dotyczące dalszej pracy z uczniem w szkole:');
+    expect(html).toContain('(podpis wychowawcy / nauczyciela / specjalisty)');
+    expect(html).toContain('(podpis dyrektora szkoły)');
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+
+    // Sortowanie po klasie działa także dla opinii o funkcjonowaniu ucznia
+    const otherDoc = createDocumentByType('opinia_funkcjonowania_ucznia', profile);
+    if (otherDoc.type === 'opinia_funkcjonowania_ucznia') {
+      otherDoc.className = '2A';
+    }
+    const sorted = sortDocumentsByClass([doc, otherDoc]);
+    expect(sorted[0]?.id).toBe(otherDoc.id);
+
+    const cleared = clearDocumentFields(doc, profile);
+    if (cleared.type !== 'opinia_funkcjonowania_ucznia') throw new Error('Nieoczekiwany typ');
+    expect(cleared.studentName).toBe('Piotr Zieliński <script>alert(1)</script>');
+    expect(cleared.className).toBe('5B');
+    expect(cleared.opinionPurpose).toBe('');
+    expect(cleared.attachWopfu).toBe(false);
+    expect(cleared.learningStrengths).toBe('');
+    expect(cleared.homeLifeNotes).toBe('Brak danych potwierdzonych w szkole');
+    expect(cleared.futureConclusions).toBe('');
+
+    const rolled = cloneDocumentsForNewSchoolYear(
+      [doc],
+      {
+        targetYear: '2026/2027',
+        targetSemester: 'I',
+        mode: 'clean_base',
+        carryOverConclusions: true,
+      },
+      profile
+    );
+    const rolledDoc = rolled[0];
+    expect(rolledDoc?.type).toBe('opinia_funkcjonowania_ucznia');
+    if (rolledDoc?.type === 'opinia_funkcjonowania_ucznia') {
+      expect(rolledDoc.schoolYear).toBe('2026/2027');
+      expect(rolledDoc.studentName).toBe('');
+      expect(rolledDoc.className).toBe('5B');
+      expect(rolledDoc.attachWopfu).toBe(false);
+      expect(rolledDoc.homeLifeNotes).toBe('Brak danych potwierdzonych w szkole');
+    }
+  });
+
+  it('wykrywa różnice między wersjami dokumentu opinia_funkcjonowania_ucznia w Nadzorze dyrektora', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Ewa Wychowawca';
+    profile.schoolName = 'SP nr 7';
+    profile.schoolYear = '2025/2026';
+
+    const doc1 = createDocumentByType('opinia_funkcjonowania_ucznia', profile);
+    if (doc1.type !== 'opinia_funkcjonowania_ucznia') throw new Error('Nieoczekiwany typ');
+    doc1.studentName = 'Marek Kowalczyk';
+    doc1.className = '6A';
+    doc1.supportFormsAndScope = 'Zajęcia wyrównawcze';
+
+    const doc2 = JSON.parse(JSON.stringify(doc1)) as typeof doc1;
+    doc2.supportFormsAndScope = 'Zajęcia wyrównawcze i TUS';
+    doc2.attachWopfu = true;
+    doc2.futureConclusions = 'Wdrożyć karty pracy z większą czcionką.';
+
+    const pkg1 = {
+      id: 'pkg-1',
+      teacherKey: 'teacher-1',
+      teacherName: profile.fullName,
+      schoolName: profile.schoolName,
+      homeroomClass: '6A',
+      schoolYearFilter: '2025/2026',
+      semesterFilter: 'all' as const,
+      importedAt: '2026-01-10T10:00:00.000Z',
+      exportedAt: '2026-01-10T10:00:00.000Z',
+      teacherProfileSnapshot: profile,
+      documents: [doc1],
+    };
+    const pkg2 = {
+      ...pkg1,
+      id: 'pkg-2',
+      importedAt: '2026-01-15T10:00:00.000Z',
+      exportedAt: '2026-01-15T10:00:00.000Z',
+      documents: [doc2],
+    };
+
+    const diff = diffSupervisionPackage(pkg1, pkg2);
+    expect(diff.hasAnyChanges).toBe(true);
+    expect(diff.counts.modified).toBe(1);
+    const modifiedItem = diff.documentDiffs.find((d) => d.status === 'modified');
+    const fields = modifiedItem?.changes.map((f) => f.field) ?? [];
+    expect(fields).toContain('attachWopfu');
+    expect(fields).toContain('supportFormsAndScope');
+    expect(fields).toContain('futureConclusions');
   });
 });

@@ -149,6 +149,7 @@ export function getDocumentClassName(doc: ReportDocument): string {
     case 'efekty_nauczania':
     case 'uzasadnienie_nieklasyfikowania':
     case 'uzasadnienie_ndst':
+    case 'opinia_funkcjonowania_ucznia':
       return isEmptyOrPlaceholderClass(doc.className) ? '' : doc.className.trim();
     case 'karta_informacyjna':
       return isEmptyOrPlaceholderClass(doc.homeroomClass) ? '' : doc.homeroomClass.trim();

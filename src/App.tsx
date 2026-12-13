@@ -38,6 +38,7 @@ import { TermsOnboardingModal } from './components/TermsOnboardingModal';
 import { TopBar } from './components/TopBar';
 import { EfektyNauczaniaForm } from './components/forms/EfektyNauczaniaForm';
 import { KartaInformacyjnaForm } from './components/forms/KartaInformacyjnaForm';
+import { OpiniaFunkcjonowaniaUczniaForm } from './components/forms/OpiniaFunkcjonowaniaUczniaForm';
 import { PodsumowanieSpecjalistyForm } from './components/forms/PodsumowanieSpecjalistyForm';
 import { ProtokolRadyPedagogicznejForm } from './components/forms/ProtokolRadyPedagogicznejForm';
 import { UzasadnienieNdstForm } from './components/forms/UzasadnienieNdstForm';
@@ -421,7 +422,9 @@ export default function App() {
           ? SPECIALIST_ROLE_LABELS[doc.role].toLowerCase()
           : doc.type === 'protokol_rady_pedagogicznej'
             ? `${doc.protocolNumber} ${doc.meetingType} ${doc.chairpersonName} ${doc.recorderName}`.toLowerCase()
-            : '';
+            : doc.type === 'opinia_funkcjonowania_ucznia'
+              ? `${doc.studentName} ${doc.className} ${doc.opinionPurpose} ${doc.teacherName}`.toLowerCase()
+              : '';
       return (
         title.includes(q) ||
         typeLabel.includes(q) ||
@@ -585,6 +588,12 @@ export default function App() {
               title: buildProtokolTitle(base),
             };
           }
+          if (base.type === 'opinia_funkcjonowania_ucznia') {
+            return {
+              ...base,
+              teacherName: prev.profile.fullName || base.teacherName,
+            };
+          }
           return {
             ...base,
             specialistName: prev.profile.fullName || base.specialistName,
@@ -733,7 +742,8 @@ export default function App() {
     if (
       activeDoc.type === 'efekty_nauczania' ||
       activeDoc.type === 'zbiorcze_efekty' ||
-      activeDoc.type === 'podsumowanie_specjalisty'
+      activeDoc.type === 'podsumowanie_specjalisty' ||
+      activeDoc.type === 'opinia_funkcjonowania_ucznia'
     ) {
       const current = activeDoc.futureConclusions.trim();
       const nextText =
@@ -1545,7 +1555,8 @@ export default function App() {
     !activeDoc.isLocked &&
     (activeDoc.type === 'efekty_nauczania' ||
       activeDoc.type === 'zbiorcze_efekty' ||
-      activeDoc.type === 'podsumowanie_specjalisty');
+      activeDoc.type === 'podsumowanie_specjalisty' ||
+      activeDoc.type === 'opinia_funkcjonowania_ucznia');
 
   const hasPrintableContent =
     activeTab === 'nadzor' ? supervisionReports.length > 0 : docsToPrint.length > 0;
@@ -2429,6 +2440,23 @@ export default function App() {
                               profile={state.profile}
                               availableYears={availableYears}
                               onChange={handleUpdateDocument}
+                              onToggleLock={() => handleToggleDocumentLock(activeDoc.id)}
+                              onRequestReset={() => {
+                                if (!activeDoc.isLocked) {
+                                  setConfirmDialog({ kind: 'reset_doc', doc: activeDoc });
+                                }
+                              }}
+                            />
+                          )}
+                          {activeDoc.type === 'opinia_funkcjonowania_ucznia' && (
+                            <OpiniaFunkcjonowaniaUczniaForm
+                              doc={activeDoc}
+                              profile={state.profile}
+                              availableYears={availableYears}
+                              onChange={handleUpdateDocument}
+                              onOpenConclusionsPicker={() => {
+                                if (!activeDoc.isLocked) setPickerOpen(true);
+                              }}
                               onToggleLock={() => handleToggleDocumentLock(activeDoc.id)}
                               onRequestReset={() => {
                                 if (!activeDoc.isLocked) {

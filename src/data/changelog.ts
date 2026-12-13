@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.9';
+export const APP_VERSION = '1.8.10';
 export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.10',
+    date: 'grudzień 2026',
+    title: 'Nowy wzór dokumentu: Opinia o funkcjonowaniu ucznia w szkole',
+    summary:
+      'Rozszerzono Kreator do 8 typów dokumentów szkolnych o formularz i wydruk A4/PDF opinii o funkcjonowaniu ucznia w szkole z kompletem obszarów aktywności i uczestnictwa (3a–3g), informacją o załącznikach WOPFU/ocenie rewalidacyjno-wychowawczej, sekcją wsparcia oraz wnioskami do dalszej pracy.',
+    changes: [
+      'Dodano nowy typ dokumentu „Opinia o funkcjonowaniu ucznia w szkole” w menu tworzenia dokumentów w Kreatorze (punkt 8) oraz zaktualizowano opis możliwości w zakładce „O programie”.',
+      'Zaimplementowano formularz (OpiniaFunkcjonowaniaUczniaForm) obejmujący nagłówek z miejscowością, datą i adnotacją o odbiorze kopii, dane ucznia i cel sporządzenia opinii (z gotowymi podpowiedziami), podstawę opracowania z wyborem dołączanych dokumentów (WOPFU / okresowa ocena funkcjonowania), obszary funkcjonowania 3a–3g (w tym mocne strony, trudności oraz „Życie domowe” z szybkim wpisem „Brak danych potwierdzonych w szkole”), działania nauczycieli i specjalistów oraz wnioski z integracją Bazy wniosków i Szablonów własnych.',
+      'Dodano dedykowany szablon wydruku A4 i eksportu PDF (OpiniaFunkcjonowaniaUczniaPrint) wiernie odwzorowujący dwukolumnowy nagłówek (data/miejscowość, pieczęć szkoły, podpis odbioru kopii), sekcje 1–5 z podpunktami a–g, linie kropkowane dla pustych pól oraz podpisy wychowawcy/nauczyciela/specjalisty i dyrektora szkoły.',
+      'Zapewniono pełną obsługę opinii w bazie IndexedDB, sanitizacji i walidacji kopii JSON/.zip, alfabetycznym sortowaniu według klas, blokowaniu kart, funkcji „Wyczyść kartę”, przenoszeniu na nowy rok szkolny oraz porównywaniu zmian w Nadzorze dyrektora; rozbudowano testy automatyczne Vitest i jsdom do 104 scenariuszy.',
+    ],
+  },
   {
     version: '1.8.9',
     date: 'grudzień 2026',

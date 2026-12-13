@@ -1,14 +1,14 @@
 # E-Sprawozdania — Kreator Sprawozdań Szkolnych (Local-First PWA)
 
-**Aktualna wersja:** `1.8.9` (grudzień 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
+**Aktualna wersja:** `1.8.10` (grudzień 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
 
 Aplikacja webowa w modelu Local-First PWA (działająca offline w przeglądarce po wczytaniu zasobów przez Service Worker) dla nauczycieli, wychowawców, specjalistów i dyrektorów szkół do tworzenia, archiwizowania, podglądu A4, bezpośredniego eksportu PDF oraz drukowania sprawozdań semestralnych i rocznych.
 
 > **Status prawny dokumentów:** E‑Sprawozdania jest narzędziem pomocniczym do przygotowywania roboczych kart, zestawień i sprawozdań. Nie zastępuje dzienników, arkuszy ocen ani innej dokumentacji, której prowadzenie, treść, forma, podpisy i przechowywanie wynikają z przepisów prawa lub procedur placówki. Przed wykorzystaniem dokumentu należy zweryfikować jego zgodność z wymaganiami dyrektora i szkoły.
 
-## Najważniejsze funkcje (v1.8.9)
+## Najważniejsze funkcje (v1.8.10)
 
-- **7 typów roboczych dokumentów szkolnych:** Karta efektów nauczania, Zbiorcze sprawozdanie koordynatora (klasy I–III i przedmiotowe z automatycznym scalaniem powtarzających się wpisów z kart w pkt 03–04 i porządkowaniem klas), Karta informacyjna nauczyciela, Podsumowanie efektów pracy specjalisty (6 ról), Uzasadnienie nieklasyfikowania (NKL), Uzasadnienie oceny niedostatecznej (NDST) oraz Protokół z posiedzenia Rady Pedagogicznej (obecność i kworum, porządek i przebieg obrad, uchwały, załączniki i podpisy).
+- **8 typów roboczych dokumentów szkolnych:** Karta efektów nauczania, Zbiorcze sprawozdanie koordynatora (klasy I–III i przedmiotowe z automatycznym scalaniem powtarzających się wpisów z kart w pkt 03–04 i porządkowaniem klas), Karta informacyjna nauczyciela, Podsumowanie efektów pracy specjalisty (6 ról), Uzasadnienie nieklasyfikowania (NKL), Uzasadnienie oceny niedostatecznej (NDST), Protokół z posiedzenia Rady Pedagogicznej (obecność i kworum, porządek i przebieg obrad, uchwały, załączniki i podpisy) oraz Opinia o funkcjonowaniu ucznia w szkole (obszary 3a–3g, wsparcie, wnioski oraz adnotacje WOPFU/rewalidacyjne).
 - **Wyszukiwanie w bazie wniosków i szablonach własnych:** Własna baza wniosków i wielokrotnego użytku szablony z filtrowaniem wyłącznie po treści, podświetlaniem dopasowań i bezpośrednim wstawianiem do aktywnej karty.
 - **Bezpośredni eksport PDF z paskiem postępu:** Generowanie i pobieranie pojedynczych kart, zaznaczonych kompletów (uporządkowanych alfabetycznie według klas z obsługą liczb arabskich i rzymskich) oraz raportów zbiorczych klas jako pliki `.pdf` (`jsPDF` + `html2canvas-pro`) z adaptacyjnym skalowaniem wysokich kart, możliwością anulowania (limit 40 arkuszy na przebieg), zwalnianiem pamięci i zachowaniem systemowego drukowania tekstowego A4.
 - **Kopia zapasowa JSON oraz archiwum `.zip` (limit importu 25 MiB):** Eksport pełnej kopii lub kopii zawężonej do wybranego roku szkolnego z opóźnionym (nieblokującym) podglądem rozmiaru, osobnym śledzeniem pełnych i częściowych eksportów oraz bezpiecznym przywracaniem ze strumieniową ochroną dekompresji.

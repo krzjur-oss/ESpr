@@ -4,6 +4,19 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.10] — grudzień 2026
+
+**Nowy wzór dokumentu: Opinia o funkcjonowaniu ucznia w szkole**
+
+Rozszerzono Kreator do 8 typów dokumentów szkolnych o formularz oraz wydruk A4/PDF opinii o funkcjonowaniu ucznia w szkole.
+
+- **Nowy typ dokumentu (`opinia_funkcjonowania_ucznia`):** Dodano definicję typu w `src/types/reports.ts`, obsługę fabryki, czyszczenia treści i przenoszenia na nowy rok w `src/utils/documentFactory.ts`, sortowanie alfabetyczne według klas w `src/utils/classSorting.ts` oraz pozycję w menu tworzenia dokumentów w `src/components/DocumentSidebar.tsx`.
+- **Formularz i wydruk A4/PDF:** Zbudowano `src/components/forms/OpiniaFunkcjonowaniaUczniaForm.tsx` oraz szablon wydruku `OpiniaFunkcjonowaniaUczniaPrint` w `src/components/print/PrintDocumentRenderer.tsx`, odwzorowujące nagłówek dokumentu (miejscowość/data, pieczęć placówki, potwierdzenie odbioru kopii), dane ucznia i cel opinii (pkt 1), podstawę opracowania z oznaczeniem WOPFU / okresowej oceny funkcjonowania (pkt 2), obszary aktywności i uczestnictwa `a)`–`g)` (pkt 3), podjęte działania i efekty wsparcia (pkt 4), wnioski z obsługą Bazy wniosków (pkt 5) oraz podpisy.
+- **Zapis, walidacja i nadzór:** Rozszerzono walidację oraz sanitizację w `src/utils/storage.ts`, porównywanie i podsumowania zmian w `src/utils/supervision.ts` oraz opis w `src/components/AboutView.tsx`.
+- **Testy automatyczne:** Rozbudowano zestaw testów Vitest i `jsdom` do **104 scenariuszy** w 7 plikach testowych.
+
+---
+
 ## [1.8.9] — grudzień 2026
 
 **Nowy wzór dokumentu: Protokół z posiedzenia Rady Pedagogicznej**

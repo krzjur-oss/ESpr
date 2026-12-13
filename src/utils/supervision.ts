@@ -169,6 +169,7 @@ export function buildTeacherKey(profile: TeacherProfile, docs: ReportDocument[] 
       if (d.type === 'uzasadnienie_ndst') return d.teacherName;
       if (d.type === 'podsumowanie_specjalisty') return d.specialistName;
       if (d.type === 'protokol_rady_pedagogicznej') return d.recorderName || d.chairpersonName;
+      if (d.type === 'opinia_funkcjonowania_ucznia') return d.teacherName;
       return d.coordinatorName;
     })
     .find((n) => n && n.trim().length > 0);
@@ -363,6 +364,8 @@ function semanticDocSignature(doc: ReportDocument): string {
       return `zbiorcze::${doc.schoolYear.trim()}::${doc.semester}::${doc.mode}::${doc.subjectOrStage.trim().toLowerCase()}`;
     case 'protokol_rady_pedagogicznej':
       return `protokol::${doc.schoolYear.trim()}::${doc.protocolNumber.trim().toLowerCase()}::${doc.meetingType.trim().toLowerCase()}::${doc.meetingDate.trim()}`;
+    case 'opinia_funkcjonowania_ucznia':
+      return `opinia::${doc.schoolYear.trim()}::${normalizeClassKey(doc.className)}::${doc.studentName.trim().toLowerCase()}`;
   }
 }
 
@@ -573,6 +576,44 @@ function compareDocumentFields(prev: ReportDocument, next: ReportDocument): Fiel
       prev.attachments.map((a, i) => `${i + 1}. ${a.description || '—'}`).join('; '),
       next.attachments.map((a, i) => `${i + 1}. ${a.description || '—'}`).join('; ')
     );
+  } else if (
+    prev.type === 'opinia_funkcjonowania_ucznia' &&
+    next.type === 'opinia_funkcjonowania_ucznia'
+  ) {
+    pushIfChanged('studentName', 'Imię i nazwisko ucznia', prev.studentName, next.studentName);
+    pushIfChanged('className', 'Klasa / oddział', prev.className, next.className);
+    pushIfChanged(
+      'issuePlaceAndDate',
+      'Miejscowość i data sporządzenia',
+      prev.issuePlaceAndDate,
+      next.issuePlaceAndDate
+    );
+    pushIfChanged('opinionPurpose', 'Cel sporządzenia opinii', prev.opinionPurpose, next.opinionPurpose);
+    pushIfChanged('opinionBasis', 'Podstawa opracowania opinii', prev.opinionBasis, next.opinionBasis);
+    pushIfChanged('attachWopfu', 'Dołączona aktualna WOPFU', prev.attachWopfu, next.attachWopfu);
+    pushIfChanged(
+      'attachRewalidacja',
+      'Dołączona ocena rewalidacyjno-wychowawcza',
+      prev.attachRewalidacja,
+      next.attachRewalidacja
+    );
+    pushIfChanged('learningStrengths', '3a. Uczenie się – mocne strony', prev.learningStrengths, next.learningStrengths);
+    pushIfChanged('learningDifficulties', '3a. Uczenie się – trudności', prev.learningDifficulties, next.learningDifficulties);
+    pushIfChanged('tasksStrengths', '3b. Zadania i obowiązki – mocne strony', prev.tasksStrengths, next.tasksStrengths);
+    pushIfChanged('tasksDifficulties', '3b. Zadania i obowiązki – trudności', prev.tasksDifficulties, next.tasksDifficulties);
+    pushIfChanged('communicationStrengths', '3c. Porozumiewanie się – mocne strony', prev.communicationStrengths, next.communicationStrengths);
+    pushIfChanged('communicationDifficulties', '3c. Porozumiewanie się – trudności', prev.communicationDifficulties, next.communicationDifficulties);
+    pushIfChanged('motorStrengths', '3d. Motoryka – mocne strony', prev.motorStrengths, next.motorStrengths);
+    pushIfChanged('motorDifficulties', '3d. Motoryka – trudności', prev.motorDifficulties, next.motorDifficulties);
+    pushIfChanged('selfCareStrengths', '3e. Samodzielność – mocne strony', prev.selfCareStrengths, next.selfCareStrengths);
+    pushIfChanged('selfCareDifficulties', '3e. Samodzielność – trudności', prev.selfCareDifficulties, next.selfCareDifficulties);
+    pushIfChanged('homeLifeNotes', '3f. Życie domowe', prev.homeLifeNotes, next.homeLifeNotes);
+    pushIfChanged('socialStrengths', '3g. Relacje społeczne – mocne strony', prev.socialStrengths, next.socialStrengths);
+    pushIfChanged('socialDifficulties', '3g. Relacje społeczne – trudności', prev.socialDifficulties, next.socialDifficulties);
+    pushIfChanged('supportFormsAndScope', '4. Formy i zakres pomocy', prev.supportFormsAndScope, next.supportFormsAndScope);
+    pushIfChanged('supportPeriod', '4. Okres udzielania wsparcia', prev.supportPeriod, next.supportPeriod);
+    pushIfChanged('supportEffects', '4. Efekty podjętych działań', prev.supportEffects, next.supportEffects);
+    pushIfChanged('futureConclusions', '5. Wnioski dotyczące dalszej pracy', prev.futureConclusions, next.futureConclusions);
   }
 
   return diffs;
@@ -1070,5 +1111,7 @@ export function getDocumentSubtitleForDiff(doc: ReportDocument): string {
       return `${doc.subjectOrStage || 'Zespół'} · Sem. ${doc.semester}`;
     case 'protokol_rady_pedagogicznej':
       return `Protokół nr ${doc.protocolNumber || '—'}/${doc.schoolYear || '—'} · ${doc.meetingDate || 'bez daty'}`;
+    case 'opinia_funkcjonowania_ucznia':
+      return `Opinia · ${doc.studentName || 'Uczeń'} · kl. ${doc.className || '—'}`;
   }
 }
