@@ -25,7 +25,7 @@ interface PrintDocumentRendererProps {
   isLast?: boolean;
 }
 
-const EmptyLine = () => <span className="text-slate-400 italic">Nie uzupełniono</span>;
+const EmptyLine = () => <span className="text-slate-600 italic">Nie uzupełniono</span>;
 
 const DottedFill: React.FC<{ value?: string; minDots?: string }> = ({
   value,

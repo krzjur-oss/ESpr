@@ -379,7 +379,7 @@ export const ClassCollectivePrintSheet: React.FC<ClassCollectivePrintSheetProps>
             {report.directorNotes.trim() ? (
               <p className="whitespace-pre-line text-slate-900">{report.directorNotes.trim()}</p>
             ) : (
-              <p className="text-slate-400 italic">Brak dodatkowych uwag dyrektora.</p>
+              <p className="text-slate-600 italic">Brak dodatkowych uwag dyrektora.</p>
             )}
           </div>
         </div>

@@ -293,6 +293,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
               type="file"
               multiple
               accept="application/json,.json"
+              aria-label="Wybierz pliki JSON od nauczycieli"
               onChange={handleFileInput}
               className="hidden"
             />

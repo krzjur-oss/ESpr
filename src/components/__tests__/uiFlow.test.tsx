@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AboutView } from '../AboutView';
@@ -9,10 +10,16 @@ import { ExportCoordinatorModal } from '../ExportCoordinatorModal';
 import { ExportSupervisionModal } from '../ExportSupervisionModal';
 import { ProfileView } from '../ProfileView';
 import { TemplatePickerModal } from '../TemplatePickerModal';
-import { TemplateTextareaField } from '../forms/FormPrimitives';
+import { WnioskiDatabaseView } from '../WnioskiDatabaseView';
+import { EfektyNauczaniaForm } from '../forms/EfektyNauczaniaForm';
+import { Field, TemplateTextareaField } from '../forms/FormPrimitives';
 import { OpiniaFunkcjonowaniaUczniaForm } from '../forms/OpiniaFunkcjonowaniaUczniaForm';
+import { PodsumowanieSpecjalistyForm } from '../forms/PodsumowanieSpecjalistyForm';
 import { ProtokolRadyPedagogicznejForm } from '../forms/ProtokolRadyPedagogicznejForm';
+import { UzasadnienieNdstForm } from '../forms/UzasadnienieNdstForm';
+import { UzasadnienieNieklasyfikowaniaForm } from '../forms/UzasadnienieNieklasyfikowaniaForm';
 import { ZbiorczeEfektyForm } from '../forms/ZbiorczeEfektyForm';
+import { PrintDocumentRenderer } from '../print/PrintDocumentRenderer';
 import {
   createDefaultProfile,
   createDocumentByType,
@@ -717,6 +724,9 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
     expect(screen.getByText('Karty efektów nauczania (1 z 1)')).toBeTruthy();
     expect(screen.getByText('Fizyka · kl. 7A')).toBeTruthy();
 
+    expect(screen.getByText(/Uwaga RODO/i)).toBeTruthy();
+    expect(screen.queryByText(/pocztą e-mail/i)).toBeNull();
+
     fireEvent.click(screen.getByRole('button', { name: /Pobierz paczkę dla koordynatora \(1\)/i }));
     expect(screen.getByText(/Pobrano paczkę JSON dla koordynatora \(1 karta\)/i)).toBeTruthy();
   });
@@ -883,4 +893,362 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
     expect(nextReceived).toHaveLength(1);
     expect(nextReceived?.[0]?.card.failingGradesCount).toBe('4');
   });
+
+  it('U-01 UI: ZbiorczeEfektyForm i CoordinatorDiffModal informują o pominiętych starszych wersjach kart z partii', async () => {
+    const teacherProfile = createDefaultProfile();
+    teacherProfile.senderId = 't-u01-ui';
+    teacherProfile.fullName = 'mgr Beata Polonistka';
+    teacherProfile.schoolYear = '2026/2027';
+
+    const existingCard = createDocumentByType('efekty_nauczania', teacherProfile);
+    if (existingCard.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+    existingCard.subject = 'Język polski';
+    existingCard.className = '7A';
+    existingCard.semester = 'I';
+    existingCard.failingGradesCount = '0';
+
+    const coordDoc = createDocumentByType('zbiorcze_efekty', teacherProfile);
+    if (coordDoc.type !== 'zbiorcze_efekty') throw new Error('Nieoczekiwany typ');
+    coordDoc.subjectOrStage = 'Język polski';
+    coordDoc.semester = 'I';
+    coordDoc.receivedSubjectCards = [
+      {
+        id: 'existing-entry-u01',
+        senderKey: 't-u01-ui',
+        senderName: 'mgr Beata Polonistka',
+        exportedAt: '2026-12-01T09:00:00.000Z',
+        importedAt: '2026-12-01T10:00:00.000Z',
+        card: existingCard,
+      },
+    ];
+
+    const newerPayload = buildCoordinatorPackagePayload(
+      teacherProfile,
+      [{ ...existingCard, failingGradesCount: '3', futureConclusions: 'Najnowsza wersja' }],
+      { subjectFilter: 'Język polski', schoolYearFilter: '2026/2027', semesterFilter: 'I' }
+    );
+    newerPayload.exportedAt = '2026-12-10T12:00:00.000Z';
+
+    const olderPayload = buildCoordinatorPackagePayload(
+      teacherProfile,
+      [{ ...existingCard, failingGradesCount: '1', futureConclusions: 'Starsza wersja' }],
+      { subjectFilter: 'Język polski', schoolYearFilter: '2026/2027', semesterFilter: 'I' }
+    );
+    olderPayload.exportedAt = '2026-12-05T12:00:00.000Z';
+
+    const newerFile = new File([JSON.stringify(newerPayload)], 'newer.json', {
+      type: 'application/json',
+    });
+    const olderFile = new File([JSON.stringify(olderPayload)], 'older.json', {
+      type: 'application/json',
+    });
+
+    const onChange = vi.fn();
+    render(
+      <ZbiorczeEfektyForm
+        doc={coordDoc}
+        allDocuments={[coordDoc]}
+        profile={teacherProfile}
+        availableYears={['2026/2027']}
+        onChange={onChange}
+        onOpenConclusionsPicker={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+
+    const fileInput = screen.getByLabelText('Wybierz pliki JSON z kartami od nauczycieli');
+    fireEvent.change(fileInput, { target: { files: [newerFile, olderFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('Wykryto aktualizację kart przedmiotowych nauczycieli')).toBeTruthy();
+    });
+    expect(screen.getByText(/starszych wersji tych samych kart z wczytanej partii/i)).toBeTruthy();
+    expect(screen.getByText('Najnowsza wersja')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zastosuj wybrane decyzje' }));
+    expect(
+      screen.getByText(/Pominięto 1 starszych wersji tych samych kart z wczytanej partii/i)
+    ).toBeTruthy();
+  });
+
+  it('U-02: ConfirmModal zarządza fokusem, zapętla Tab/Shift+Tab, przywraca fokus po zamknięciu i ustawia inert na tle', () => {
+    const ConfirmHarness = () => {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <div data-testid="app-background">
+            <button type="button" onClick={() => setOpen(true)}>
+              Otwórz okno
+            </button>
+          </div>
+          <ConfirmModal
+            isOpen={open}
+            title="Potwierdź"
+            description="Opis"
+            confirmLabel="Zatwierdź"
+            onConfirm={() => setOpen(false)}
+            onCancel={() => setOpen(false)}
+          />
+        </div>
+      );
+    };
+
+    render(<ConfirmHarness />);
+    const triggerBtn = screen.getByRole('button', { name: 'Otwórz okno' });
+    const bg = screen.getByTestId('app-background');
+    triggerBtn.focus();
+    expect(document.activeElement).toBe(triggerBtn);
+    expect(bg.hasAttribute('inert')).toBe(false);
+
+    fireEvent.click(triggerBtn);
+
+    const dialog = screen.getByRole('dialog');
+    expect(bg.hasAttribute('inert')).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    const closeBtn = screen.getByRole('button', { name: 'Zamknij' });
+    const confirmBtn = screen.getByRole('button', { name: 'Zatwierdź' });
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Shift+Tab z pierwszego elementu wraca na ostatni
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(confirmBtn);
+
+    // Tab z ostatniego elementu wraca na pierwszy
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Zamknięcie zdejmuje inert i przywraca fokus do przycisku wywołującego
+    fireEvent.click(closeBtn);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(bg.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(triggerBtn);
+  });
+
+  it('U-02: ExportCoordinatorModal przenosi fokus do okna, zapętla Tab/Shift+Tab, ustawia inert na tle i przywraca fokus po zamknięciu', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Anna Nowak';
+    const doc = createDocumentByType('efekty_nauczania', profile);
+
+    const ExportHarness = () => {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <div data-testid="workspace-shell">
+            <button type="button" onClick={() => setOpen(true)}>
+              Wyślij do koordynatora
+            </button>
+          </div>
+          <ExportCoordinatorModal
+            isOpen={open}
+            profile={profile}
+            documents={[doc]}
+            availableYears={['2026/2027']}
+            defaultYearFilter="2026/2027"
+            onClose={() => setOpen(false)}
+          />
+        </div>
+      );
+    };
+
+    render(<ExportHarness />);
+    const triggerBtn = screen.getByRole('button', { name: 'Wyślij do koordynatora' });
+    const bg = screen.getByTestId('workspace-shell');
+    triggerBtn.focus();
+    fireEvent.click(triggerBtn);
+
+    const dialog = screen.getByRole('dialog');
+    expect(bg.hasAttribute('inert')).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    const firstBtn = screen.getByRole('button', { name: 'Zamknij okno' });
+    const lastBtn = screen.getByRole('button', { name: /Pobierz paczkę dla koordynatora/i });
+    expect(document.activeElement).toBe(firstBtn);
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(lastBtn);
+
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(firstBtn);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(bg.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(triggerBtn);
+  });
+
+  it('U-03: Field wiąże etykiety z polami wejściowymi, zachowuje jawne htmlFor i nie psuje pól bez pojedynczej kontrolki', () => {
+    render(
+      <div>
+        <Field label="Pole automatyczne">
+          <input type="text" placeholder="Wpisz wartość" />
+        </Field>
+        <Field label="Pole z jawnym htmlFor" htmlFor="custom-explicit-id">
+          <input id="custom-explicit-id" type="text" />
+        </Field>
+        <Field label="Pole bez kontrolki">
+          <p>Opis sekcji</p>
+        </Field>
+        <Field label="Grupa przycisków">
+          <div>
+            <button type="button">Opcja A</button>
+            <button type="button">Opcja B</button>
+          </div>
+        </Field>
+      </div>
+    );
+
+    const autoInput = screen.getByLabelText('Pole automatyczne') as HTMLInputElement;
+    expect(autoInput.tagName).toBe('INPUT');
+    expect(autoInput.id).toBeTruthy();
+
+    const explicitInput = screen.getByLabelText('Pole z jawnym htmlFor') as HTMLInputElement;
+    expect(explicitInput.id).toBe('custom-explicit-id');
+
+    expect(screen.getByText('Pole bez kontrolki')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Grupa przycisków' })).toBeTruthy();
+  });
+
+  it('U-03: EfektyNauczaniaForm, ProfileView i WnioskiDatabaseView mają powiązane etykiety i nazwy dostępne pól', () => {
+    const profile = createDefaultProfile();
+    const doc = createDocumentByType('efekty_nauczania', profile);
+    if (doc.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+
+    const { unmount: unmountEfekty } = render(
+      <EfektyNauczaniaForm
+        doc={doc}
+        profile={profile}
+        availableYears={['2025/2026']}
+        onChange={vi.fn()}
+        onOpenConclusionsPicker={vi.fn()}
+        onRequestReset={vi.fn()}
+      />
+    );
+    expect(
+      (screen.getByLabelText('Liczba ocen niedostatecznych') as HTMLInputElement).tagName
+    ).toBe('INPUT');
+    expect(
+      (screen.getByLabelText('Liczba ocen celujących') as HTMLInputElement).tagName
+    ).toBe('INPUT');
+    expect(
+      (screen.getByLabelText('Przedmiot / rodzaj zajęć') as HTMLInputElement).tagName
+    ).toBe('INPUT');
+    unmountEfekty();
+
+    const { unmount: unmountProfile } = render(
+      <ProfileView
+        profile={profile}
+        documentsCount={0}
+        onChange={vi.fn()}
+        onApplyToAllDocuments={vi.fn()}
+      />
+    );
+    expect(
+      (screen.getByLabelText('Imię i nazwisko nauczyciela / specjalisty') as HTMLInputElement)
+        .tagName
+    ).toBe('INPUT');
+    expect(
+      (screen.getByLabelText('Nowa klasa lub oddział') as HTMLInputElement).tagName
+    ).toBe('INPUT');
+    unmountProfile();
+
+    render(
+      <WnioskiDatabaseView
+        customWnioski={[]}
+        customTemplates={[]}
+        canInsertIntoActive={false}
+        onInsertToActive={vi.fn()}
+        onAddCustomWniosek={vi.fn()}
+        onDeleteCustomWniosek={vi.fn()}
+        onAddCustomTemplate={vi.fn()}
+        onUpdateCustomTemplate={vi.fn()}
+        onDeleteCustomTemplate={vi.fn()}
+        onOpenShareModal={vi.fn()}
+      />
+    );
+    expect(
+      (
+        screen.getByRole('combobox', {
+          name: /Filtruj bazę wniosków według grupy tematycznej/i,
+        }) as HTMLSelectElement
+      ).tagName
+    ).toBe('SELECT');
+  });
+
+  it('U-06: BackupJsonView wyświetla niedrukowany status trwałości danych w przeglądarce', async () => {
+    const state = createInitialAppState();
+    const { container } = render(
+      <BackupJsonView
+        state={state}
+        onImportState={vi.fn()}
+        onRequestFullReset={vi.fn()}
+        onOpenShareModal={vi.fn()}
+        onOpenSupervisionExport={vi.fn()}
+        onGoToSupervision={vi.fn()}
+      />
+    );
+
+    const statusLine = await screen.findByText(/Trwałość danych w przeglądarce:/i);
+    expect(statusLine.className).toContain('no-print');
+    expect(container.textContent).toContain('regularnie pobieraj kopię (JSON lub ZIP)');
+  });
+
+  it('U-11: formularze z danymi uczniów wyświetlają niedrukowaną podpowiedź minimalizacji danych', () => {
+    const profile = createDefaultProfile();
+    const hintRegex =
+      /Wpisuj tylko dane niezbędne do sporządzenia dokumentu\. Unikaj zbędnych danych identyfikujących ucznia oraz danych o zdrowiu, jeśli nie są konieczne \(zob\. Regulamin § 5\.3\)\./i;
+
+    const opinia = createDocumentByType('opinia_funkcjonowania_ucznia', profile);
+    const ndst = createDocumentByType('uzasadnienie_ndst', profile);
+    const nkl = createDocumentByType('uzasadnienie_nieklasyfikowania', profile);
+    const spec = createDocumentByType('podsumowanie_specjalisty', profile);
+    if (
+      opinia.type !== 'opinia_funkcjonowania_ucznia' ||
+      ndst.type !== 'uzasadnienie_ndst' ||
+      nkl.type !== 'uzasadnienie_nieklasyfikowania' ||
+      spec.type !== 'podsumowanie_specjalisty'
+    ) {
+      throw new Error('Nieoczekiwany typ dokumentu');
+    }
+
+    const forms = [
+      <OpiniaFunkcjonowaniaUczniaForm
+        doc={opinia}
+        profile={profile}
+        onChange={vi.fn()}
+        onOpenConclusionsPicker={vi.fn()}
+        onRequestReset={vi.fn()}
+      />,
+      <UzasadnienieNdstForm doc={ndst} profile={profile} onChange={vi.fn()} onRequestReset={vi.fn()} />,
+      <UzasadnienieNieklasyfikowaniaForm
+        doc={nkl}
+        profile={profile}
+        onChange={vi.fn()}
+        onRequestReset={vi.fn()}
+      />,
+      <PodsumowanieSpecjalistyForm
+        doc={spec}
+        profile={profile}
+        onChange={vi.fn()}
+        onOpenConclusionsPicker={vi.fn()}
+        onRequestReset={vi.fn()}
+      />,
+    ];
+
+    for (const el of forms) {
+      const { unmount } = render(el);
+      const note = screen.getByRole('note');
+      expect(note.className).toContain('no-print');
+      expect(note.textContent).toMatch(hintRegex);
+      unmount();
+    }
+
+    // Wydruk A4 tych dokumentów nie zawiera podpowiedzi formularzowej
+    for (const doc of [opinia, ndst, nkl, spec]) {
+      const { container, unmount } = render(<PrintDocumentRenderer doc={doc} isLast={true} />);
+      expect(container.textContent).not.toMatch(hintRegex);
+      unmount();
+    }
+  });
 });
+

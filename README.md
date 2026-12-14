@@ -1,12 +1,12 @@
 # E-Sprawozdania — Kreator Sprawozdań Szkolnych (Local-First PWA)
 
-**Aktualna wersja:** `1.8.11` (grudzień 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
+**Aktualna wersja:** `1.8.12` (grudzień 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
 
 Aplikacja webowa w modelu Local-First PWA (działająca offline w przeglądarce po wczytaniu zasobów przez Service Worker) dla nauczycieli, wychowawców, specjalistów i dyrektorów szkół do tworzenia, archiwizowania, podglądu A4, bezpośredniego eksportu PDF oraz drukowania sprawozdań semestralnych i rocznych.
 
 > **Status prawny dokumentów:** E‑Sprawozdania jest narzędziem pomocniczym do przygotowywania roboczych kart, zestawień i sprawozdań. Nie zastępuje dzienników, arkuszy ocen ani innej dokumentacji, której prowadzenie, treść, forma, podpisy i przechowywanie wynikają z przepisów prawa lub procedur placówki. Przed wykorzystaniem dokumentu należy zweryfikować jego zgodność z wymaganiami dyrektora i szkoły.
 
-## Najważniejsze funkcje (v1.8.11)
+## Najważniejsze funkcje (v1.8.12)
 
 - **8 typów roboczych dokumentów szkolnych:** Karta efektów nauczania (z eksportem paczek JSON dla koordynatora), Zbiorcze sprawozdanie koordynatora (klasy I–III i przedmiotowe z odbiorem kart od nauczycieli, porównywaniem poprawek, scalaniem powtarzających się wpisów w pkt 03–04 i porządkowaniem klas), Karta informacyjna nauczyciela, Podsumowanie efektów pracy specjalisty (6 ról), Uzasadnienie nieklasyfikowania (NKL), Uzasadnienie oceny niedostatecznej (NDST), Protokół z posiedzenia Rady Pedagogicznej oraz Opinia o funkcjonowaniu ucznia w szkole.
 - **Wyszukiwanie w bazie wniosków i szablonach własnych:** Własna baza wniosków i wielokrotnego użytku szablony z filtrowaniem wyłącznie po treści, podświetlaniem dopasowań i bezpośrednim wstawianiem do aktywnej karty.
@@ -58,5 +58,6 @@ Program jest udostępniany **bezpłatnie dla nauczycieli, specjalistów szkolnyc
 - Regulamin i Polityka Prywatności (RODO / IndexedDB): [`REGULAMIN.md`](./REGULAMIN.md)
 - Raport audytu i poprawek `1.8.3`: [`docs/RAPORT_AUDYTU_I_NAPRAW_1.8.3.md`](./docs/RAPORT_AUDYTU_I_NAPRAW_1.8.3.md)
 - Raport naprawczy `1.8.4`: [`docs/RAPORT_NAPRAWCZY_1.8.4.md`](./docs/RAPORT_NAPRAWCZY_1.8.4.md)
+- Raport naprawczy `1.8.12`: [`docs/RAPORT_NAPRAWCZY_1.8.12.md`](./docs/RAPORT_NAPRAWCZY_1.8.12.md)
 
 **Autor:** mgr Krzysztof Jureczek (`kjureczek@proton.me` · `github.com/krzjur-oss`)

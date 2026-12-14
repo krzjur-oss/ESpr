@@ -62,6 +62,11 @@ function socialImageMetaPlugin(): Plugin {
 export default defineConfig(() => {
   return {
     base,
+    resolve: {
+      alias: {
+        html2canvas: 'html2canvas-pro',
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),

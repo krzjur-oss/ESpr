@@ -18,6 +18,8 @@ export interface ProfileComboOption {
 }
 
 interface ProfileComboInputProps {
+  id?: string;
+  ariaLabel?: string;
   value: string;
   onChange: (value: string) => void;
   options: ProfileComboOption[];
@@ -29,6 +31,8 @@ interface ProfileComboInputProps {
 }
 
 export const ProfileComboInput: React.FC<ProfileComboInputProps> = ({
+  id,
+  ariaLabel,
   value,
   onChange,
   options,
@@ -112,6 +116,8 @@ export const ProfileComboInput: React.FC<ProfileComboInputProps> = ({
   return (
     <div ref={containerRef} className="relative">
       <input
+        id={id}
+        aria-label={ariaLabel}
         type="text"
         role="combobox"
         aria-expanded={isOpen && !disabled}
@@ -214,6 +220,8 @@ export const ProfileComboInput: React.FC<ProfileComboInputProps> = ({
     </div>
   );
 };
+
+ProfileComboInput.displayName = 'ProfileComboInput';
 
 function dedupeOptions(items: ProfileComboOption[]): ProfileComboOption[] {
   const seen = new Set<string>();

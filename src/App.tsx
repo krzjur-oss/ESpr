@@ -52,6 +52,7 @@ import {
   TemplatesProvider,
 } from './context/TemplatesContext';
 import { APP_VERSION } from './data/changelog';
+import { acquireInertLock, useDialogFocus } from './hooks/useDialogFocus';
 import { formatFileSizeMiB, validateImportFileMetadata } from './utils/importLimits';
 import { suggestCategoryIdForDocument } from './data/wnioskiDatabase';
 import {
@@ -81,6 +82,7 @@ import {
 } from './utils/documentFactory';
 import { compareDocumentsByClass, sortDocumentsByClass } from './utils/classSorting';
 import { exportElementsToPdf, PdfExportProgress } from './utils/pdfExport';
+import { requestPersistentStorage } from './utils/persistentStorage';
 import { triggerWindowPrint } from './utils/printDocument';
 import {
   acknowledgePostUpdateNotice,
@@ -250,6 +252,7 @@ export default function App() {
   >(null);
   const printAreaRef = useRef<HTMLDivElement | null>(null);
   const pdfAbortControllerRef = useRef<AbortController | null>(null);
+  const persistentStorageRequestedRef = useRef(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<PdfExportProgress | null>(null);
   const [pdfNotice, setPdfNotice] = useState<{
@@ -268,6 +271,13 @@ export default function App() {
     }>;
     decisions: Record<string, NameCollisionResolution>;
   } | null>(null);
+  const supervisionCollisionDialogRef = useRef<HTMLDivElement | null>(null);
+  const currentSupervisionCollision = pendingSupervisionBatch
+    ? pendingSupervisionBatch.collisions[
+        Object.keys(pendingSupervisionBatch.decisions).length
+      ] ?? null
+    : null;
+  useDialogFocus(Boolean(currentSupervisionCollision), supervisionCollisionDialogRef);
 
   const [backupDownloadFirst, setBackupDownloadFirst] = useState(true);
   const [confirmDialog, setConfirmDialog] = useState<
@@ -314,9 +324,8 @@ export default function App() {
     const shell = appShellRef.current;
     if (!shell) return;
     const isBlocked = !isHydrating && requiresTermsAcceptance;
-    if ('inert' in shell) {
-      shell.inert = isBlocked;
-    }
+    if (!isBlocked) return;
+    return acquireInertLock([shell]);
   }, [isHydrating, requiresTermsAcceptance]);
 
   // Subscribe to IndexedDB write status, backup reminder metadata, and cross-tab notifications
@@ -350,6 +359,12 @@ export default function App() {
     if (nextNotice.show) {
       setPostUpdateNotice(nextNotice);
     }
+  }, [isHydrating, requiresTermsAcceptance]);
+
+  useEffect(() => {
+    if (isHydrating || requiresTermsAcceptance || persistentStorageRequestedRef.current) return;
+    persistentStorageRequestedRef.current = true;
+    void requestPersistentStorage();
   }, [isHydrating, requiresTermsAcceptance]);
 
   useEffect(() => {
@@ -891,6 +906,8 @@ export default function App() {
     try {
       const res = await acceptTermsAndConditions(LEGAL_DOCUMENTS_VERSION);
       setRequiresTermsAcceptance(false);
+      persistentStorageRequestedRef.current = true;
+      void requestPersistentStorage();
       if (!res.persistedAnywhere) {
         setPersistenceNotice(
           'Przeglądarka zablokowała trwały zapis potwierdzenia regulaminu w IndexedDB oraz localStorage — przy ponownym otwarciu aplikacji zgoda może być wymagana ponownie.'
@@ -2608,7 +2625,10 @@ export default function App() {
             ))}
       </div>
 
-      {/* Modals & Offline Banner */}
+      <OfflineIndicator />
+      </div>
+
+      {/* Modals */}
       <ConclusionPickerModal
         isOpen={pickerOpen}
         suggestedCategoryId={suggestedCategory}
@@ -2828,10 +2848,12 @@ export default function App() {
         if (!currentCollision) return null;
         return (
           <div
+            ref={supervisionCollisionDialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="supervision-collision-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print outline-none"
           >
             <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
               <div className="flex items-start gap-3">
@@ -2892,9 +2914,6 @@ export default function App() {
           </div>
         );
       })()}
-
-      <OfflineIndicator />
-      </div>
 
       <TermsOnboardingModal
         isOpen={isOnboardingLocked}

@@ -11,6 +11,7 @@ import {
 } from '../../utils/documentFactory';
 import {
   ConclusionsField,
+  DataMinimizationHint,
   Field,
   FormTopBar,
   SectionHeader,
@@ -133,6 +134,8 @@ export const OpiniaFunkcjonowaniaUczniaForm: React.FC<Props> = ({
         onToggleLock={onToggleLock}
         onResetDoc={onRequestReset}
       />
+
+      <DataMinimizationHint />
 
       <fieldset
         disabled={Boolean(doc.isLocked)}

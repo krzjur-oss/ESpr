@@ -13,6 +13,7 @@ import {
   UzasadnienieNdstDoc,
 } from '../../types/reports';
 import {
+  DataMinimizationHint,
   Field,
   FormTopBar,
   SectionHeader,
@@ -111,6 +112,8 @@ export const UzasadnienieNdstForm: React.FC<Props> = ({
         onToggleLock={onToggleLock}
         onResetDoc={onRequestReset}
       />
+
+      <DataMinimizationHint />
 
       <fieldset
         disabled={Boolean(doc.isLocked)}

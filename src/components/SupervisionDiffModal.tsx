@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, GitCompare, X } from 'lucide-react';
 import { DOCUMENT_TYPE_LABELS } from '../types/reports';
 import {
@@ -7,6 +7,7 @@ import {
   getDocumentSubtitleForDiff,
   resolvePackageTeacherName,
 } from '../utils/supervision';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface SupervisionDiffModalProps {
   diff: PackageDiffResult | null;
@@ -24,6 +25,8 @@ export const SupervisionDiffModal: React.FC<SupervisionDiffModalProps> = ({
   onSkip,
 }) => {
   const [decisions, setDecisions] = useState<Record<string, 'incoming' | 'existing'>>({});
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(Boolean(diff), dialogRef);
 
   useEffect(() => {
     if (!diff) return;
@@ -82,7 +85,9 @@ export const SupervisionDiffModal: React.FC<SupervisionDiffModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="supervision-diff-title"

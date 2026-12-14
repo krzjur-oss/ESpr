@@ -296,6 +296,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   }
                 }}
                 placeholder="np. 6A"
+                aria-label="Nowa klasa lub oddział"
                 className={inputClass}
               />
               <button

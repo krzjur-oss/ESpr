@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookmarkPlus, X } from 'lucide-react';
 import {
   TEMPLATE_CATEGORY_LABELS,
   TemplateSectionCategory,
 } from '../types/reports';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface SaveTemplateModalProps {
   isOpen: boolean;
@@ -27,6 +28,8 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<TemplateSectionCategory>(suggestedCategory);
   const [content, setContent] = useState(initialContent);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(isOpen, dialogRef);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -63,7 +66,9 @@ export const SaveTemplateModal: React.FC<SaveTemplateModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-template-title"

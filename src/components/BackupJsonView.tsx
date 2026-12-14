@@ -21,6 +21,10 @@ import {
   formatFileSizeMiB,
 } from '../utils/importLimits';
 import {
+  getPersistentStorageStatus,
+  type PersistentStorageStatus,
+} from '../utils/persistentStorage';
+import {
   BackupScopeOptions,
   createScopedBackupState,
   exportStateAsJsonWithSummary,
@@ -63,6 +67,17 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
     type: 'success' | 'warning' | 'error';
     message: string;
   } | null>(null);
+  const [persistenceStatus, setPersistenceStatus] = useState<PersistentStorageStatus | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getPersistentStorageStatus().then((status) => {
+      if (active) setPersistenceStatus(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const availableYears = useMemo(() => getAvailableBackupSchoolYears(state), [state]);
 
@@ -181,6 +196,17 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
         </h1>
         <p className="mt-1 text-sm text-slate-600">
           Aplikacja działa w modelu Local-First — treści formularzy, dokumentów, profilu i baz użytkownika są zapisywane lokalnie w bazie IndexedDB przeglądarki (aplikacja nie wysyła treści dokumentów na serwer). Eksportuj plik JSON lub archiwum .zip, aby zachować kopię lub przenieść dane na inne urządzenie.
+        </p>
+        <p className="mt-2.5 text-xs text-slate-600 no-print">
+          Trwałość danych w przeglądarce:{' '}
+          <strong className="font-semibold text-slate-800">
+            {persistenceStatus === 'persisted'
+              ? 'zabezpieczone'
+              : persistenceStatus === null
+                ? 'sprawdzanie…'
+                : 'nie zagwarantowana'}
+          </strong>{' '}
+          — regularnie pobieraj kopię (JSON lub ZIP); na iPhonie i iPadzie zainstaluj aplikację na ekranie głównym.
         </p>
       </div>
 
@@ -443,6 +469,7 @@ export const BackupJsonView: React.FC<BackupJsonViewProps> = ({
               ref={fileInputRef}
               type="file"
               accept="application/json,.json,application/zip,.zip"
+              aria-label="Wybierz plik kopii zapasowej JSON lub ZIP"
               onChange={(e) => {
                 void handleFileChange(e);
               }}

@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookmarkPlus, Check, Plus, Search, Trash2, X } from 'lucide-react';
 import {
   CustomTemplateEntry,
   TEMPLATE_CATEGORY_LABELS,
   TemplateSectionCategory,
 } from '../types/reports';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface TemplatePickerModalProps {
   isOpen: boolean;
@@ -34,6 +35,8 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<TemplateSectionCategory>(suggestedCategory);
   const [newContent, setNewContent] = useState('');
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(isOpen, dialogRef);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -112,7 +115,9 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="template-picker-title"
@@ -160,11 +165,13 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Nazwa szablonu (np. Zajęcia profilaktyczne – hejt w sieci)"
+                aria-label="Nazwa nowego szablonu własnego"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
               />
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as TemplateSectionCategory)}
+                aria-label="Kategoria nowego szablonu własnego"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-900 focus:outline-none"
               >
                 {(Object.keys(TEMPLATE_CATEGORY_LABELS) as TemplateSectionCategory[]).map((k) => (
@@ -180,6 +187,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                 value={newContent}
                 onChange={(e) => setNewContent(e.target.value)}
                 placeholder="Wpisz treść fragmentu do zapisania jako szablon własny..."
+                aria-label="Treść nowego szablonu własnego"
                 className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
               />
               <button
@@ -202,6 +210,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Szukaj po nazwie lub treści szablonu..."
+              aria-label="Szukaj szablonów własnych"
               className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
             />
           </div>
@@ -210,6 +219,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
             onChange={(e) =>
               setSelectedCategory(e.target.value as 'all' | TemplateSectionCategory)
             }
+            aria-label="Filtruj szablony według kategorii"
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
           >
             <option value="all">Wszystkie kategorie ({customTemplates.length})</option>

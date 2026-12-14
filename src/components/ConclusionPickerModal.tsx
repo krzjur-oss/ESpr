@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
   CUSTOM_WNIOSKI_CATEGORY_ID,
@@ -13,6 +13,7 @@ import {
   scoreWniosekItemMatch,
 } from '../utils/wnioskiSearch';
 import { HighlightedText } from './HighlightedText';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface ConclusionPickerModalProps {
   isOpen: boolean;
@@ -44,6 +45,8 @@ export const ConclusionPickerModal: React.FC<ConclusionPickerModalProps> = ({
   const [showAddForm, setShowAddForm] = useState(false);
   const [newCategoryId, setNewCategoryId] = useState<string>(CUSTOM_WNIOSKI_CATEGORY_ID);
   const [newText, setNewText] = useState('');
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(isOpen, dialogRef);
 
   useEffect(() => {
     if (isOpen) {
@@ -170,7 +173,9 @@ export const ConclusionPickerModal: React.FC<ConclusionPickerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="conclusion-picker-title"
@@ -216,6 +221,7 @@ export const ConclusionPickerModal: React.FC<ConclusionPickerModalProps> = ({
               <select
                 value={newCategoryId}
                 onChange={(e) => setNewCategoryId(e.target.value)}
+                aria-label="Kategoria nowego wniosku"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-900 focus:outline-none"
               >
                 {WNIOSKI_CATEGORY_OPTIONS.map((opt) => (
@@ -230,6 +236,7 @@ export const ConclusionPickerModal: React.FC<ConclusionPickerModalProps> = ({
                   value={newText}
                   onChange={(e) => setNewText(e.target.value)}
                   placeholder="Wpisz własny wniosek (zostanie zapisany w bazie i zaznaczony)..."
+                  aria-label="Treść własnego wniosku"
                   className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
                 />
                 <button
@@ -254,6 +261,7 @@ export const ConclusionPickerModal: React.FC<ConclusionPickerModalProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder='Szukaj w treści i tytułach (np. czytanie ułamki, "ze zrozumieniem")...'
+                aria-label="Szukaj w bazie wniosków"
                 className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
               />
               {search && (
@@ -271,6 +279,7 @@ export const ConclusionPickerModal: React.FC<ConclusionPickerModalProps> = ({
               <select
                 value={selectedCategoryId}
                 onChange={(e) => setSelectedCategoryId(e.target.value)}
+                aria-label="Filtruj wnioski według przedmiotu, etapu lub stanowiska"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
               >
                 <option value="all">Wszystkie przedmioty, etapy i stanowiska</option>

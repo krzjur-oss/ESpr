@@ -8,6 +8,7 @@ import {
 } from '../types/reports';
 import { sortDocumentsByClass } from '../utils/classSorting';
 import { exportCoordinatorPackageAsJson } from '../utils/coordinatorSync';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface ExportCoordinatorModalProps {
   isOpen: boolean;
@@ -39,6 +40,8 @@ export const ExportCoordinatorModal: React.FC<ExportCoordinatorModalProps> = ({
   } | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const exportTimerRef = useRef<number | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(isOpen, dialogRef);
 
   useEffect(() => {
     return () => {
@@ -166,7 +169,9 @@ export const ExportCoordinatorModal: React.FC<ExportCoordinatorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-coordinator-title"
@@ -220,6 +225,7 @@ export const ExportCoordinatorModal: React.FC<ExportCoordinatorModalProps> = ({
                   value={inlineTeacherName}
                   onChange={(e) => setInlineTeacherName(e.target.value)}
                   placeholder="np. mgr Anna Kowalska"
+                  aria-label="Imię i nazwisko nauczyciela (nadawca paczki)"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
                 />
               </div>
@@ -366,7 +372,7 @@ export const ExportCoordinatorModal: React.FC<ExportCoordinatorModalProps> = ({
           </div>
 
           <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 leading-relaxed">
-            <strong>Przekazanie pliku offline:</strong> Pobrany plik JSON wyślij koordynatorowi pocztą e-mail, przez szkolny dysk lub nośnik USB. Koordynator wczyta go bezpośrednio w formularzu „Zbiorcze sprawozdanie koordynatora”.
+            <strong>Uwaga RODO:</strong> Paczka zawiera pełną treść wybranych kart (w tym pola opisowe, w których mogą znaleźć się dane uczniów) oraz dane profilu. Plik nie jest szyfrowany — przekaż go koordynatorowi bezpiecznym kanałem zgodnym z procedurami szkoły (np. szkolny dysk lub nośnik, służbowa poczta, jeśli procedury na to pozwalają) i usuń z dysku po zaimportowaniu. Koordynator wczyta go w formularzu „Zbiorcze sprawozdanie koordynatora”.
           </div>
 
           {exportError && (

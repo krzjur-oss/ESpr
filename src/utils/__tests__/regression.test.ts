@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +52,10 @@ import {
   classifyCoordinatorCardBatch,
 } from '../coordinatorSync';
 import { validateAndParseCoordinatorPackageJson } from '../storage';
+import {
+  getPersistentStorageStatus,
+  requestPersistentStorage,
+} from '../persistentStorage';
 
 const ALL_DOC_TYPES: DocumentType[] = [
   'efekty_nauczania',
@@ -1373,4 +1377,291 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
       expect(rolledCoord.receivedSubjectCards).toEqual([]);
     }
   });
+
+  it('U-01: sortuje paczki koordynatora chronologicznie po exportedAt niezależnie od kolejności w partii i zlicza supersededInBatchCount', () => {
+    const teacherProfile = createDefaultProfile();
+    teacherProfile.senderId = 'teacher-u01';
+    teacherProfile.fullName = 'Marek Fizyk';
+    teacherProfile.schoolYear = '2026/2027';
+
+    const makeCard = (failingCount: string, notes: string) => {
+      const card = createDocumentByType('efekty_nauczania', teacherProfile);
+      if (card.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+      card.subject = 'Fizyka';
+      card.className = '8A';
+      card.semester = 'I';
+      card.failingGradesCount = failingCount;
+      card.futureConclusions = notes;
+      return card;
+    };
+
+    const makePkg = (
+      packageId: string,
+      exportedAt: string,
+      failingCount: string,
+      notes: string
+    ) => {
+      const card = makeCard(failingCount, notes);
+      const raw = buildCoordinatorPackagePayload(teacherProfile, [card], {
+        subjectFilter: 'Fizyka',
+        schoolYearFilter: '2026/2027',
+        semesterFilter: 'I',
+      });
+      raw.packageId = packageId;
+      raw.exportedAt = exportedAt;
+      const parsed = validateAndParseCoordinatorPackageJson(JSON.stringify(raw));
+      if (!parsed.ok) throw new Error(parsed.error);
+      return parsed.pkg;
+    };
+
+    const v1 = makePkg('pkg-a', '2026-12-01T10:00:00.000Z', '1', 'Wersja 1');
+    const v2 = makePkg('pkg-b', '2026-12-05T10:00:00.000Z', '2', 'Wersja 2');
+    const v3 = makePkg('pkg-c', '2026-12-10T10:00:00.000Z', '4', 'Wersja 3 najnowsza');
+
+    const coordProfile = createDefaultProfile();
+    coordProfile.schoolYear = '2026/2027';
+    coordProfile.defaultSemester = 'I';
+    const emptyCoord = createDocumentByType('zbiorcze_efekty', coordProfile);
+    if (emptyCoord.type !== 'zbiorcze_efekty') throw new Error('Nieoczekiwany typ');
+    emptyCoord.subjectOrStage = 'Fizyka';
+
+    // Pojedyncza paczka — bez zmian zachowania i supersededInBatchCount === 0
+    const singleInput = [v1];
+    const singleAnalysis = classifyCoordinatorCardBatch(emptyCoord, singleInput);
+    expect(singleAnalysis.autoAddedEntries).toHaveLength(1);
+    expect(singleAnalysis.conflicts).toHaveLength(0);
+    expect(singleAnalysis.supersededInBatchCount).toBe(0);
+
+    // 1. Dwie paczki [nowsza, starsza] vs [starsza, nowsza] bez istniejącej karty
+    const newFirst = [v2, v1];
+    const oldFirst = [v1, v2];
+    const resNewFirst = classifyCoordinatorCardBatch(emptyCoord, newFirst);
+    const resOldFirst = classifyCoordinatorCardBatch(emptyCoord, oldFirst);
+    // Nie mutuje tablicy wejściowej
+    expect(newFirst.map((p) => p.packageId)).toEqual(['pkg-b', 'pkg-a']);
+
+    for (const res of [resNewFirst, resOldFirst]) {
+      expect(res.conflicts).toHaveLength(0);
+      expect(res.supersededInBatchCount).toBe(1);
+      expect(res.autoAddedEntries).toHaveLength(1);
+      expect(res.autoAddedEntries[0]?.card.failingGradesCount).toBe('2');
+      expect(res.autoAddedEntries[0]?.card.futureConclusions).toBe('Wersja 2');
+    }
+
+    // 2. Karta już istnieje u koordynatora (starsza baza v0) -> jeden konflikt z wersją najnowszą i supersededInBatchCount === 1
+    const baseV0 = makePkg('pkg-0', '2026-11-20T10:00:00.000Z', '0', 'Wersja bazowa');
+    const baseInit = classifyCoordinatorCardBatch(emptyCoord, [baseV0]);
+    const coordWithBase = {
+      ...emptyCoord,
+      receivedSubjectCards: applyCoordinatorBatchDecisions([], baseInit, {}).entries,
+    };
+
+    const conflictNewFirst = classifyCoordinatorCardBatch(coordWithBase, [v2, v1]);
+    const conflictOldFirst = classifyCoordinatorCardBatch(coordWithBase, [v1, v2]);
+    for (const res of [conflictNewFirst, conflictOldFirst]) {
+      expect(res.autoAddedEntries).toHaveLength(0);
+      expect(res.supersededInBatchCount).toBe(1);
+      expect(res.conflicts).toHaveLength(1);
+      expect(res.conflicts[0]?.incomingEntry.card.failingGradesCount).toBe('2');
+      expect(res.conflicts[0]?.incomingEntry.card.futureConclusions).toBe('Wersja 2');
+    }
+
+    // 3. Trzy wersje w różnych kolejnościach (bez karty i z istniejącą kartą)
+    const permutations = [
+      [v3, v1, v2],
+      [v2, v3, v1],
+      [v1, v2, v3],
+      [v3, v2, v1],
+    ];
+    for (const perm of permutations) {
+      const autoRes = classifyCoordinatorCardBatch(emptyCoord, perm);
+      expect(autoRes.autoAddedEntries).toHaveLength(1);
+      expect(autoRes.conflicts).toHaveLength(0);
+      expect(autoRes.supersededInBatchCount).toBe(2);
+      expect(autoRes.autoAddedEntries[0]?.card.failingGradesCount).toBe('4');
+      expect(autoRes.autoAddedEntries[0]?.card.futureConclusions).toBe('Wersja 3 najnowsza');
+
+      const confRes = classifyCoordinatorCardBatch(coordWithBase, perm);
+      expect(confRes.autoAddedEntries).toHaveLength(0);
+      expect(confRes.conflicts).toHaveLength(1);
+      expect(confRes.supersededInBatchCount).toBe(2);
+      expect(confRes.conflicts[0]?.incomingEntry.card.failingGradesCount).toBe('4');
+      expect(confRes.conflicts[0]?.incomingEntry.card.futureConclusions).toBe('Wersja 3 najnowsza');
+    }
+  });
+
+  it('U-04: public/THIRD_PARTY_NOTICES.txt zawiera wszystkie pakiety produkcyjne z package-lock.json oraz fonty @fontsource/*', () => {
+    const lockRaw = readFileSync(resolve(process.cwd(), 'package-lock.json'), 'utf-8');
+    const lock = JSON.parse(lockRaw) as {
+      packages?: Record<string, { version?: string; dev?: boolean }>;
+    };
+    const noticesText = readFileSync(
+      resolve(process.cwd(), 'public', 'THIRD_PARTY_NOTICES.txt'),
+      'utf-8'
+    );
+
+    const packages = lock.packages ?? {};
+    const expectedPackages = Object.entries(packages)
+      .filter(([lockKey, entry]) => {
+        if (!lockKey || !entry) return false;
+        const parts = lockKey.split('node_modules/');
+        const pkgName = parts[parts.length - 1] || lockKey;
+        return !entry.dev || pkgName.startsWith('@fontsource/');
+      })
+      .map(([lockKey, entry]) => {
+        const parts = lockKey.split('node_modules/');
+        const pkgName = parts[parts.length - 1] || lockKey;
+        return `${pkgName}@${entry.version ?? ''}`;
+      });
+
+    const missing = expectedPackages.filter(
+      (pkgId) => !noticesText.includes(`Package: ${pkgId}`)
+    );
+    expect(missing, `Brakujące pakiety w THIRD_PARTY_NOTICES.txt: ${missing.join(', ')}`).toEqual(
+      []
+    );
+    expect(noticesText).toContain('Package: dompurify@');
+    expect(noticesText).toContain('Package: rgbcolor@');
+    expect(noticesText).toContain('FEEL-FREE.md');
+    expect(noticesText).toContain('LICENSE-MPL');
+  });
+
+  it('U-06: requestPersistentStorage obsługuje persisted, not_persisted, brak API i wyjątek z persist()', async () => {
+    try {
+      // 1. Już persisted -> nie woła persist()
+      const persistMockAlready = vi.fn(async () => false);
+      vi.stubGlobal('navigator', {
+        storage: {
+          persisted: vi.fn(async () => true),
+          persist: persistMockAlready,
+        },
+      });
+      await expect(getPersistentStorageStatus()).resolves.toBe('persisted');
+      await expect(requestPersistentStorage()).resolves.toBe('persisted');
+      expect(persistMockAlready).not.toHaveBeenCalled();
+
+      // 2. persist() przyznaje trwałość -> persisted
+      vi.stubGlobal('navigator', {
+        storage: {
+          persisted: vi.fn(async () => false),
+          persist: vi.fn(async () => true),
+        },
+      });
+      await expect(getPersistentStorageStatus()).resolves.toBe('not_persisted');
+      await expect(requestPersistentStorage()).resolves.toBe('persisted');
+
+      // 3. persist() odmawia -> not_persisted
+      vi.stubGlobal('navigator', {
+        storage: {
+          persisted: vi.fn(async () => false),
+          persist: vi.fn(async () => false),
+        },
+      });
+      await expect(requestPersistentStorage()).resolves.toBe('not_persisted');
+
+      // 4. Brak API navigator.storage -> unsupported
+      vi.stubGlobal('navigator', {});
+      await expect(getPersistentStorageStatus()).resolves.toBe('unsupported');
+      await expect(requestPersistentStorage()).resolves.toBe('unsupported');
+
+      // 5. Wyjątek z persist() -> nie rzuca błędu i zwraca not_persisted
+      vi.stubGlobal('navigator', {
+        storage: {
+          persisted: vi.fn(async () => false),
+          persist: vi.fn(async () => {
+            throw new Error('Permission error');
+          }),
+        },
+      });
+      await expect(requestPersistentStorage()).resolves.toBe('not_persisted');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('U-07: katalog public/ nie zawiera żadnych plików *.md, a prompt 1.8.8 został przeniesiony do docs/', () => {
+    const collectMdFiles = (dir: string): string[] => {
+      const found: string[] = [];
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          found.push(...collectMdFiles(full));
+        } else if (entry.name.toLowerCase().endsWith('.md')) {
+          found.push(full);
+        }
+      }
+      return found;
+    };
+
+    const publicDir = resolve(process.cwd(), 'public');
+    expect(collectMdFiles(publicDir)).toEqual([]);
+    expect(existsSync(resolve(publicDir, 'assets', 'aistudio'))).toBe(false);
+    expect(
+      existsSync(resolve(process.cwd(), 'docs', 'PROMPT_NAPRAWCZY_E-SPRAWOZDANIA_1.8.8.md'))
+    ).toBe(true);
+  });
+
+  it('U-09/U-05a/U-05c: dokumenty prawne nie zawierają literówki „przedszola” i ujmują paczki koordynatora oraz localStorage/sessionStorage', () => {
+    expect(LEGAL_DOCUMENTS_VERSION).toBe('1.8.1');
+
+    const regulaminMd = readFileSync(resolve(process.cwd(), 'REGULAMIN.md'), 'utf-8');
+    const licenseMd = readFileSync(resolve(process.cwd(), 'LICENSE.md'), 'utf-8');
+    const legalTsx = readFileSync(
+      resolve(process.cwd(), 'src', 'components', 'legal', 'LegalDocumentsContent.tsx'),
+      'utf-8'
+    );
+    const regulaminHtml = renderToStaticMarkup(React.createElement(RegulaminContent));
+
+    expect(regulaminMd.toLowerCase()).not.toContain('przedszola');
+    expect(licenseMd.toLowerCase()).not.toContain('przedszola');
+    expect(legalTsx.toLowerCase()).not.toContain('przedszola');
+    expect(regulaminHtml).toContain('przedszkola');
+
+    for (const content of [regulaminMd, regulaminHtml]) {
+      expect(content).toContain('Wyślij do koordynatora');
+      expect(content).toContain('localStorage');
+      expect(content).toContain('sessionStorage');
+      expect(content).toContain('znacznik akceptacji regulaminu');
+      expect(content).toContain('doprecyzowanie treści 1.8.12');
+    }
+  });
+
+  it('U-10: komunikaty pustych pól w wydrukach A4 używają ciemniejszego kontrastu text-slate-600 zamiast text-slate-400', () => {
+    const profile = createDefaultProfile();
+    profile.schoolYear = '2026/2027';
+    profile.defaultSemester = 'I';
+
+    const efekty = createDocumentByType('efekty_nauczania', profile);
+    if (efekty.type !== 'efekty_nauczania') throw new Error('Nieoczekiwany typ');
+    efekty.subject = 'Historia';
+    efekty.className = '7A';
+
+    const docHtml = renderToStaticMarkup(
+      React.createElement(PrintDocumentRenderer, { doc: efekty, isLast: true })
+    );
+    expect(docHtml).toContain('Nie uzupełniono');
+    expect(docHtml).toContain('text-slate-600 italic');
+    expect(docHtml).not.toContain('text-slate-400');
+
+    const pkg = buildSupervisionPackagePayload(profile, [efekty], {
+      schoolYearFilter: '2026/2027',
+      semesterFilter: 'I',
+    });
+    const parsedPkg = validateAndParseSupervisionPackageJson(JSON.stringify(pkg));
+    expect(parsedPkg.ok).toBe(true);
+    if (parsedPkg.ok) {
+      const collective = aggregateClassCollectiveReports([parsedPkg.pkg], {}, {
+        schoolYear: '2026/2027',
+        semester: 'I',
+      });
+      expect(collective.length).toBe(1);
+      const sheetHtml = renderToStaticMarkup(
+        React.createElement(ClassCollectivePrintSheet, { report: collective[0]!, isLast: true })
+      );
+      expect(sheetHtml).toContain('Brak dodatkowych uwag dyrektora.');
+      expect(sheetHtml).toContain('text-slate-600 italic');
+      expect(sheetHtml).not.toContain('text-slate-400');
+    }
+  });
 });
+

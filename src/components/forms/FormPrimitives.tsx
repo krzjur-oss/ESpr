@@ -1,5 +1,5 @@
 import React, { useId, useRef } from 'react';
-import { Bookmark, BookmarkPlus, BookOpen, Clock, Lock, RotateCcw, Unlock } from 'lucide-react';
+import { Bookmark, BookmarkPlus, BookOpen, Clock, Info, Lock, RotateCcw, Unlock } from 'lucide-react';
 import { useTemplates } from '../../context/TemplatesContext';
 import { TemplateSectionCategory } from '../../types/reports';
 
@@ -26,15 +26,111 @@ interface FieldProps {
   children: React.ReactNode;
 }
 
-export const Field: React.FC<FieldProps> = ({ label, htmlFor, hint, children }) => (
-  <div className="space-y-1.5">
-    <label htmlFor={htmlFor} className="block text-xs font-medium text-slate-700">
-      {label}
-    </label>
-    {children}
-    {hint && <p className="text-xs text-slate-500">{hint}</p>}
-  </div>
-);
+function isFormControlElement(
+  node: React.ReactNode
+): node is React.ReactElement<{ id?: string }> {
+  if (!React.isValidElement(node)) return false;
+  if (typeof node.type === 'string') {
+    return node.type === 'input' || node.type === 'select' || node.type === 'textarea';
+  }
+  const componentType = node.type as { displayName?: string };
+  return componentType.displayName === 'ProfileComboInput';
+}
+
+function isSingleLevelWrapper(
+  node: React.ReactNode
+): node is React.ReactElement<{ children?: React.ReactNode }> {
+  if (!React.isValidElement(node)) return false;
+  return node.type === 'div' || node.type === 'span' || node.type === React.Fragment;
+}
+
+function inspectFieldChildren(children: React.ReactNode): {
+  controlCount: number;
+  existingId?: string;
+} {
+  let controlCount = 0;
+  let existingId: string | undefined;
+
+  const inspectList = (nodes: React.ReactNode, depth: number) => {
+    React.Children.forEach(nodes, (child) => {
+      if (isFormControlElement(child)) {
+        controlCount += 1;
+        if (controlCount === 1 && typeof child.props.id === 'string' && child.props.id.length > 0) {
+          existingId = child.props.id;
+        }
+      } else if (depth < 1 && isSingleLevelWrapper(child)) {
+        inspectList(child.props.children, depth + 1);
+      }
+    });
+  };
+
+  inspectList(children, 0);
+  return { controlCount, existingId };
+}
+
+function injectControlId(
+  children: React.ReactNode,
+  targetId: string,
+  depth = 0
+): React.ReactNode {
+  let injected = false;
+  return React.Children.map(children, (child) => {
+    if (injected) return child;
+    if (isFormControlElement(child)) {
+      injected = true;
+      return React.cloneElement(child, { id: targetId });
+    }
+    if (depth < 1 && isSingleLevelWrapper(child)) {
+      const nextNested = injectControlId(child.props.children, targetId, depth + 1);
+      injected = true;
+      return React.cloneElement(child, undefined, nextNested);
+    }
+    return child;
+  });
+}
+
+export const Field: React.FC<FieldProps> = ({ label, htmlFor, hint, children }) => {
+  const generatedId = useId();
+  const groupLabelId = `${generatedId}-group-label`;
+
+  if (htmlFor) {
+    return (
+      <div className="space-y-1.5">
+        <label htmlFor={htmlFor} className="block text-xs font-medium text-slate-700">
+          {label}
+        </label>
+        {children}
+        {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      </div>
+    );
+  }
+
+  const { controlCount, existingId } = inspectFieldChildren(children);
+
+  if (controlCount === 1) {
+    const resolvedId = existingId ?? generatedId;
+    const enhancedChildren = existingId ? children : injectControlId(children, resolvedId);
+    return (
+      <div className="space-y-1.5">
+        <label htmlFor={resolvedId} className="block text-xs font-medium text-slate-700">
+          {label}
+        </label>
+        {enhancedChildren}
+        {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5" role="group" aria-labelledby={groupLabelId}>
+      <span id={groupLabelId} className="block text-xs font-medium text-slate-700">
+        {label}
+      </span>
+      {children}
+      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+    </div>
+  );
+};
 
 export const inputClass =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:ring-1 focus:ring-blue-900/20 focus:outline-none disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-not-allowed transition-colors';
@@ -402,3 +498,17 @@ export const FormTopBar: React.FC<FormTopBarProps> = ({
     </div>
   );
 };
+
+export const DataMinimizationHint: React.FC = () => (
+  <div
+    role="note"
+    className="no-print flex items-start gap-2.5 rounded-lg border border-blue-200/80 bg-blue-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700"
+  >
+    <Info className="w-4 h-4 mt-0.5 text-blue-900 shrink-0" aria-hidden="true" />
+    <p>
+      <strong className="font-semibold text-slate-900">Minimalizacja danych: </strong>
+      Wpisuj tylko dane niezbędne do sporządzenia dokumentu. Unikaj zbędnych danych identyfikujących ucznia oraz danych o zdrowiu, jeśli nie są konieczne (zob. Regulamin § 5.3).
+    </p>
+  </div>
+);
+

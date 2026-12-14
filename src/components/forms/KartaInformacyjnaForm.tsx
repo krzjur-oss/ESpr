@@ -214,11 +214,11 @@ export const KartaInformacyjnaForm: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-5" role="group" aria-labelledby="karta-subject-hours-heading">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <label className="text-xs font-medium text-slate-700">
+            <span id="karta-subject-hours-heading" className="text-xs font-medium text-slate-700">
               Liczba godzin z poszczególnych przedmiotów / zajęć
-            </label>
+            </span>
             <button
               type="button"
               onClick={addSubjectHour}
@@ -229,10 +229,11 @@ export const KartaInformacyjnaForm: React.FC<Props> = ({
             </button>
           </div>
           <div className="space-y-2">
-            {doc.subjectHours.map((row) => (
+            {doc.subjectHours.map((row, idx) => (
               <div key={row.id} className="flex items-center gap-2">
                 <div className="flex-1 min-w-0">
                   <ProfileComboInput
+                    ariaLabel={`Przedmiot lub zajęcia — pozycja ${idx + 1}`}
                     value={row.subject}
                     onChange={(val) => updateSubjectHour(row.id, { subject: val })}
                     options={getProfileSubjectOptions(profile)}
@@ -245,6 +246,7 @@ export const KartaInformacyjnaForm: React.FC<Props> = ({
                   value={row.hours}
                   onChange={(e) => updateSubjectHour(row.id, { hours: e.target.value })}
                   placeholder="Liczba godz."
+                  aria-label={`Liczba godzin — pozycja ${idx + 1}`}
                   className={`${inputClass} w-24 sm:w-32 shrink-0 font-mono-tabular`}
                 />
                 {doc.subjectHours.length > 1 && (

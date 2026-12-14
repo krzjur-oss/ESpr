@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Scale, ShieldCheck } from 'lucide-react';
 import { APP_VERSION } from '../data/changelog';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { LEGAL_DOCUMENTS_VERSION } from '../utils/storage';
 import {
   BackupRecommendationCallout,
@@ -29,18 +30,14 @@ export const TermsOnboardingModal: React.FC<TermsOnboardingModalProps> = ({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
+  useDialogFocus(isOpen, dialogRef);
+
   useEffect(() => {
     if (!isOpen) return;
     setActiveDoc('regulamin');
     setViewedLicense(false);
     setAcceptedTermsAndLicense(false);
     setAcknowledgedBackupNotice(false);
-    const frameId = window.requestAnimationFrame(() => {
-      dialogRef.current?.focus();
-    });
-    return () => {
-      window.cancelAnimationFrame(frameId);
-    };
   }, [isOpen]);
 
   useEffect(() => {

@@ -15,6 +15,7 @@ import {
   exportPhrasesAsJson,
   validateAndParseSharedPhrasesJson,
 } from '../utils/storage';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 export type SharePhrasesModalMode = 'export' | 'import';
 
@@ -74,6 +75,8 @@ export const SharePhrasesModal: React.FC<SharePhrasesModalProps> = ({
   const [importTemplates, setImportTemplates] = useState(true);
   const [importStrategy, setImportStrategy] = useState<'merge' | 'replace'>('merge');
   const [importResult, setImportResult] = useState<PhrasesImportSummary | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(isOpen, dialogRef);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -212,7 +215,9 @@ export const SharePhrasesModal: React.FC<SharePhrasesModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-phrases-modal-title"

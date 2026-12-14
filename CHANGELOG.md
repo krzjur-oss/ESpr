@@ -4,6 +4,19 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.12] — grudzień 2026
+
+**Poprawki audytowe: kolejność paczek koordynatora, dostępność (WCAG), RODO i optymalizacja PWA**
+
+Wdrożono poprawki wykryte podczas audytu wersji `1.8.11` (szczegóły w [`docs/RAPORT_NAPRAWCZY_1.8.12.md`](./docs/RAPORT_NAPRAWCZY_1.8.12.md)).
+
+- **Paczki koordynatora (`U-01`):** Zapewniono deterministyczne sortowanie wczytywanych paczek według czasu eksportu w `classifyCoordinatorCardBatch` (`src/utils/coordinatorSync.ts`) oraz wyświetlanie liczby pominiętych starszych wersji kart z partii w `CoordinatorDiffModal.tsx` i `ZbiorczeEfektyForm.tsx`.
+- **Dostępność WCAG (`U-02`, `U-03`, `U-10`):** Dodano hook `useDialogFocus` (`src/hooks/useDialogFocus.ts`) z pułapką `Tab`/`Shift+Tab`, przywracaniem fokusu oraz ref-counted atrybutem `inert` na tle we wszystkich oknach dialogowych i dialogu kolizji w `App.tsx`, automatyczne powiązanie `<label htmlFor>` w `Field` (`FormPrimitives.tsx`) i `ProfileComboInput.tsx` oraz poprawiono kontrast komunikatów pustych pól na wydrukach A4 (`text-slate-600`).
+- **RODO, prywatność i trwałość danych (`U-05a`, `U-05b`, `U-05c`, `U-06`, `U-09`, `U-11`):** Zaktualizowano ostrzeżenie RODO w `ExportCoordinatorModal.tsx`, dodano niedrukowaną podpowiedź minimalizacji danych (`DataMinimizationHint`) w 4 formularzach z danymi uczniów, doprecyzowano `REGULAMIN.md` i `LegalDocumentsContent.tsx` (paczki koordynatora, `localStorage`/`sessionStorage`, poprawa literówki „przedszkola”) oraz wdrożono `src/utils/persistentStorage.ts` (`navigator.storage.persist()`) i wskaźnik trwałości danych w `BackupJsonView.tsx`.
+- **Licencje, czystość `public/` i paczka PWA (`U-04`, `U-07`, `U-08`):** Dodano skrypt `scripts/generate-third-party-notices.mjs` (`npm run notices`) i wygenerowano kompletny `public/THIRD_PARTY_NOTICES.txt` (31 pakietów), przeniesiono prompt `1.8.8` do `docs/` i usunięto robocze pliki Markdown z `public/assets/`, dodano alias `html2canvas -> html2canvas-pro` w `vite.config.ts` (zmniejszenie precache Workbox z 78 do 76 zasobów) oraz rozszerzono zestaw testów Vitest i `jsdom` do **124 scenariuszy** w 7 plikach testowych.
+
+---
+
 ## [1.8.11] — grudzień 2026
 
 **Wysyłanie sprawozdań przedmiotowych od nauczycieli do koordynatora**

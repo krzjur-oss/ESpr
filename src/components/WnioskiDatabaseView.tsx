@@ -777,6 +777,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                   value={newText}
                   onChange={(e) => setNewText(e.target.value)}
                   placeholder="Wpisz treść własnego wniosku do dalszej pracy..."
+                  aria-label="Treść własnego wniosku do dodania"
                   className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
                 />
                 <button
@@ -809,6 +810,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder='Szukaj w treści i tytułach (np. ortografia list, "ze zrozumieniem")...'
+                  aria-label="Szukaj wniosków w bazie"
                   className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-9 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
                 />
                 {search && (
@@ -826,6 +828,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                 <select
                   value={selectedGroup}
                   onChange={(e) => setSelectedGroup(e.target.value)}
+                  aria-label="Filtruj bazę wniosków według grupy tematycznej"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
                 >
                   <option value="all">Wszystkie grupy ({mergedCategories.length} kategorii)</option>
@@ -1122,11 +1125,13 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                 value={newTplTitle}
                 onChange={(e) => setNewTplTitle(e.target.value)}
                 placeholder="Nazwa szablonu (np. Zajęcia profilaktyczne – bezpieczeństwo w sieci)"
+                aria-label="Nazwa nowego szablonu własnego"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
               />
               <select
                 value={newTplCategory}
                 onChange={(e) => setNewTplCategory(e.target.value as TemplateSectionCategory)}
+                aria-label="Kategoria nowego szablonu własnego"
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
               >
                 {(Object.keys(TEMPLATE_CATEGORY_LABELS) as TemplateSectionCategory[]).map((k) => (
@@ -1143,6 +1148,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                 value={newTplContent}
                 onChange={(e) => setNewTplContent(e.target.value)}
                 placeholder="Wpisz treść fragmentu sprawozdania do wielokrotnego użycia..."
+                aria-label="Treść nowego szablonu własnego"
                 className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none leading-relaxed"
               />
               <button
@@ -1178,6 +1184,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                     ? 'Szukaj szablonu wyłącznie po treści...'
                     : 'Szukaj szablonu po nazwie lub treści...'
                 }
+                aria-label="Szukaj szablonów własnych"
                 className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-9 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-900 focus:outline-none"
               />
               {tplSearch && (
@@ -1197,6 +1204,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                 onChange={(e) =>
                   setTplCategoryFilter(e.target.value as 'all' | TemplateSectionCategory)
                 }
+                aria-label="Filtruj szablony własne według kategorii"
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
               >
                 <option value="all">Wszystkie kategorie ({customTemplates.length})</option>
@@ -1271,6 +1279,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                             type="text"
                             value={editTplTitle}
                             onChange={(e) => setEditTplTitle(e.target.value)}
+                            aria-label="Edytowana nazwa szablonu"
                             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
                             required
                           />
@@ -1279,6 +1288,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                             onChange={(e) =>
                               setEditTplCategory(e.target.value as TemplateSectionCategory)
                             }
+                            aria-label="Edytowana kategoria szablonu"
                             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
                           >
                             {(Object.keys(TEMPLATE_CATEGORY_LABELS) as TemplateSectionCategory[]).map(
@@ -1294,6 +1304,7 @@ export const WnioskiDatabaseView: React.FC<WnioskiDatabaseViewProps> = ({
                           rows={4}
                           value={editTplContent}
                           onChange={(e) => setEditTplContent(e.target.value)}
+                          aria-label="Edytowana treść szablonu"
                           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 leading-relaxed focus:border-blue-900 focus:outline-none"
                           required
                         />

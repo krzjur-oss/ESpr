@@ -8,6 +8,7 @@ import {
 } from '../types/reports';
 import { sortDocumentsByClass } from '../utils/classSorting';
 import { exportSupervisionPackageAsJson } from '../utils/supervision';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface ExportSupervisionModalProps {
   isOpen: boolean;
@@ -35,6 +36,8 @@ export const ExportSupervisionModal: React.FC<ExportSupervisionModalProps> = ({
   const [exportedDone, setExportedDone] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const exportTimerRef = useRef<number | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(isOpen, dialogRef);
 
   useEffect(() => {
     return () => {
@@ -141,7 +144,9 @@ export const ExportSupervisionModal: React.FC<ExportSupervisionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-supervision-title"
@@ -201,6 +206,7 @@ export const ExportSupervisionModal: React.FC<ExportSupervisionModalProps> = ({
                   value={inlineTeacherName}
                   onChange={(e) => setInlineTeacherName(e.target.value)}
                   placeholder="np. mgr Anna Kowalska"
+                  aria-label="Imię i nazwisko nauczyciela (nadawca paczki)"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-900 focus:outline-none"
                 />
               </div>

@@ -173,6 +173,7 @@ export interface CoordinatorBatchAnalysis {
   conflicts: CoordinatorCardDiffItem[];
   unchangedCount: number;
   scopeWarningCount: number;
+  supersededInBatchCount: number;
 }
 
 export function sortReceivedSubjectCards(
@@ -220,8 +221,23 @@ export function classifyCoordinatorCardBatch(
   const conflictMap = new Map<string, CoordinatorCardDiffItem>();
   let unchangedCount = 0;
   let scopeWarningCount = 0;
+  let supersededInBatchCount = 0;
 
-  for (const pkg of parsedPackages) {
+  const parseTimestamp = (iso: string): number => {
+    const ms = Date.parse(iso);
+    return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY;
+  };
+
+  const sortedPackages = [...parsedPackages].sort((a, b) => {
+    const timeA = parseTimestamp(a.exportedAt);
+    const timeB = parseTimestamp(b.exportedAt);
+    if (timeA !== timeB) {
+      return timeA < timeB ? -1 : 1;
+    }
+    return a.packageId.localeCompare(b.packageId, 'en');
+  });
+
+  for (const pkg of sortedPackages) {
     const senderDisplayName = pkg.teacherName.trim();
 
     for (const rawCard of pkg.cards) {
@@ -265,6 +281,10 @@ export function classifyCoordinatorCardBatch(
       const changes = compareDocumentFields(matchedExisting.card, normalizedCard);
 
       if (changes.length === 0 && !senderKeyChanged) {
+        if (conflictMap.has(matchedExisting.id)) {
+          conflictMap.delete(matchedExisting.id);
+          supersededInBatchCount += 1;
+        }
         unchangedCount += 1;
         continue;
       }
@@ -277,10 +297,14 @@ export function classifyCoordinatorCardBatch(
         };
         autoAddedMap.set(matchedExisting.id, updatedAuto);
         indexEntry(updatedAuto);
+        supersededInBatchCount += 1;
         continue;
       }
 
       // Queue (or update queued) conflict against an already-saved received card
+      if (conflictMap.has(matchedExisting.id)) {
+        supersededInBatchCount += 1;
+      }
       const diffItem: CoordinatorCardDiffItem = {
         key: matchedExisting.id,
         incomingEntry: {
@@ -301,6 +325,7 @@ export function classifyCoordinatorCardBatch(
     conflicts: Array.from(conflictMap.values()),
     unchangedCount,
     scopeWarningCount,
+    supersededInBatchCount,
   };
 }
 

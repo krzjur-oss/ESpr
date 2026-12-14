@@ -57,11 +57,11 @@ Szczegółowe warunki licencyjne określa plik `LICENSE.md`.
 
 ### 5.1. Zakres i sposób przetwarzania danych
 - Aplikacja **nie wymaga rejestracji ani logowania**, nie używa plików cookie śledzących ani systemów analitycznych czy reklamowych.
-- Treść formularzy, dokumentów, profilu nauczyciela oraz baz użytkownika jest przechowywana lokalnie w bazie przeglądarki **`IndexedDB`** (a w przypadku jednorazowej migracji starszych wersji przenoszona z `localStorage` do `IndexedDB`).
+- Treść formularzy, dokumentów, profilu nauczyciela oraz baz użytkownika jest przechowywana lokalnie w bazie przeglądarki **`IndexedDB`** (a w przypadku jednorazowej migracji starszych wersji przenoszona z `localStorage` do `IndexedDB`). Poza bazą `IndexedDB` aplikacja zapisuje w `localStorage` i `sessionStorage` wyłącznie dane techniczne niezbędne do działania (znacznik akceptacji regulaminu, metadane przypomnienia o kopii, ostatnio widziana wersja aplikacji, znacznik przeładowania po aktualizacji) — zapisy te nie służą do śledzenia.
 - Przegląd kodu Aplikacji nie wykazuje wysyłania treści dokumentów ani wpisów użytkownika do backendu aplikacji.
 - Aplikacja jest publikowana jako statyczna aplikacja webowa (domyślnie przygotowana do publikacji na GitHub Pages lub wskazanym hostingu statycznym). Podczas pobierania strony dostawca hostingu może przetwarzać dane techniczne połączenia (np. żądania HTTP/HTTPS, metadane sieciowe) zgodnie ze swoją dokumentacją i konfiguracją.
 - Mechanizm PWA (Service Worker) pobiera i buforuje lokalnie wyłącznie statyczne zasoby samej Aplikacji (skrypty, style, fonty, ikony, dokument HTML) w celu umożliwienia pracy offline.
-- Aplikacja **nie szyfruje automatycznie** danych w bazie `IndexedDB` ani eksportowanych plików JSON, ZIP i paczek nadzoru.
+- Aplikacja **nie szyfruje automatycznie** danych w bazie `IndexedDB` ani eksportowanych plików JSON, ZIP, paczek nadzoru i paczek przekazywanych koordynatorowi zespołu („Wyślij do koordynatora”).
 
 ### 5.2. Role na gruncie RODO
 - Role podmiotów w rozumieniu RODO wynikają z rzeczywistego celu i sposobu przetwarzania danych w danej sytuacji.
@@ -76,9 +76,9 @@ Szczegółowe warunki licencyjne określa plik `LICENSE.md`.
 - Właściwą podstawę prawną przetwarzania z art. 6 oraz — jeżeli dotyczy — art. 9 RODO musi ustalić administrator danych (placówka) w kontekście konkretnego zadania i przepisów oświatowych; nie należy przyjmować zgody rodzica lub ucznia jako domyślnej podstawy przetwarzania.
 
 ### 5.4. Kopie zapasowe i bezpieczeństwo
-- Baza `IndexedDB` oraz eksportowane pliki JSON, archiwa ZIP i paczki nadzoru **nie są szyfrowane** przez Aplikację i mogą zawierać dane osobowe uczniów oraz nauczycieli.
+- Baza `IndexedDB` oraz eksportowane pliki JSON, archiwa ZIP, paczki nadzoru i paczki przekazywane koordynatorowi zespołu („Wyślij do koordynatora”) **nie są szyfrowane** przez Aplikację i mogą zawierać dane osobowe uczniów oraz nauczycieli.
 - Korzystaj z Aplikacji wyłącznie na kontach systemowych chronionych hasłem, z włączoną blokadą ekranu, bezpiecznym nośnikiem i ograniczonym dostępem osób nieuprawnionych.
-- Nie przesyłaj plików kopii zapasowych ani paczek nadzoru zwykłym, niezabezpieczonym kanałem komunikacji; po zakończeniu pracy na urządzeniu współdzielonym usuń pobrane pliki i wyczyść dane witryny.
+- Nie przesyłaj plików kopii zapasowych, paczek nadzoru ani paczek dla koordynatora zwykłym, niezabezpieczonym kanałem komunikacji; po zakończeniu pracy na urządzeniu współdzielonym usuń pobrane pliki i wyczyść dane witryny.
 - Usunięcie danych witryny w przeglądarce lub funkcja **„Wyczyść wszystkie dane”** czyści bazę `IndexedDB`, lecz **nie usuwa** plików kopii (`.json`, `.zip`) zapisanych wcześniej na dysku lub nośniku zewnętrznym.
 
 ---
@@ -101,7 +101,7 @@ Szczegółowe warunki licencyjne określa plik `LICENSE.md`.
 **Archiwum wersji dokumentów prawnych:**
 - **Wersja 1.0** — 24.11.2026 r. (pierwotne wydanie Regulaminu i WLDE)
 - **Wersja 1.8.0** — 26.11.2026 r. (dostosowanie do eksportu ZIP, PDF, blokady kart i zgody startowej)
-- **Wersja 1.8.1** — data wejścia w życie: do uzupełnienia przez wydawcę (wymagane przed publikacją) (doprecyzowanie RODO, statusu pomocniczego, limitów importu oraz wyjątków ustawowych pr. aut.)
+- **Wersja 1.8.1** — data wejścia w życie: do uzupełnienia przez wydawcę (wymagane przed publikacją) (doprecyzowanie RODO, statusu pomocniczego, limitów importu oraz wyjątków ustawowych pr. aut.; doprecyzowanie treści 1.8.12: paczki koordynatora i techniczne zapisy `localStorage`/`sessionStorage`)
 
 ---
 

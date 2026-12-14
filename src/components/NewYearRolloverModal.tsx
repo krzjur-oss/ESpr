@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarArrowUp, Check, Lock, X } from 'lucide-react';
 import {
   DOCUMENT_TYPE_LABELS,
@@ -6,6 +6,7 @@ import {
   SemesterType,
 } from '../types/reports';
 import { suggestNextSchoolYear } from '../utils/documentFactory';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface NewYearRolloverModalProps {
   isOpen: boolean;
@@ -36,6 +37,8 @@ export const NewYearRolloverModal: React.FC<NewYearRolloverModalProps> = ({
   const [mode, setMode] = useState<'clean_base' | 'full_copy'>('clean_base');
   const [carryOverConclusions, setCarryOverConclusions] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(isOpen, dialogRef);
 
   const yearsWithDocs = useMemo(() => {
     const set = new Set<string>();
@@ -108,7 +111,9 @@ export const NewYearRolloverModal: React.FC<NewYearRolloverModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rollover-modal-title"
@@ -145,10 +150,11 @@ export const NewYearRolloverModal: React.FC<NewYearRolloverModalProps> = ({
           {/* Source / Target Year + Semester */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="rollover-source-year" className="block text-xs font-medium text-slate-700">
                 Kopiuj z roku
               </label>
               <select
+                id="rollover-source-year"
                 value={sourceYear}
                 onChange={(e) => {
                   setSourceYear(e.target.value);
@@ -169,10 +175,11 @@ export const NewYearRolloverModal: React.FC<NewYearRolloverModalProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="rollover-target-year" className="block text-xs font-medium text-slate-700">
                 Docelowy rok szkolny
               </label>
               <input
+                id="rollover-target-year"
                 type="text"
                 value={targetYear}
                 onChange={(e) => setTargetYear(e.target.value)}
@@ -182,10 +189,10 @@ export const NewYearRolloverModal: React.FC<NewYearRolloverModalProps> = ({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-700">
+            <div className="space-y-1.5" role="group" aria-labelledby="rollover-semester-label">
+              <span id="rollover-semester-label" className="block text-xs font-medium text-slate-700">
                 Semestr startowy
-              </label>
+              </span>
               <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                 {(['I', 'II'] as SemesterType[]).map((sem) => (
                   <button
@@ -206,10 +213,10 @@ export const NewYearRolloverModal: React.FC<NewYearRolloverModalProps> = ({
           </div>
 
           {/* Copy Mode */}
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-700">
+          <div className="space-y-2" role="group" aria-labelledby="rollover-mode-label">
+            <span id="rollover-mode-label" className="block text-xs font-medium text-slate-700">
               Tryb utworzenia kart
-            </label>
+            </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"

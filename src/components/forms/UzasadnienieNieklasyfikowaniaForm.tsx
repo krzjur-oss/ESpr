@@ -5,6 +5,7 @@ import {
   UzasadnienieNieklasyfikowaniaDoc,
 } from '../../types/reports';
 import {
+  DataMinimizationHint,
   Field,
   FormTopBar,
   SectionHeader,
@@ -77,6 +78,8 @@ export const UzasadnienieNieklasyfikowaniaForm: React.FC<Props> = ({
         onToggleLock={onToggleLock}
         onResetDoc={onRequestReset}
       />
+
+      <DataMinimizationHint />
 
       <fieldset
         disabled={Boolean(doc.isLocked)}

@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, GitCompare, X } from 'lucide-react';
 import { CoordinatorBatchAnalysis } from '../utils/coordinatorSync';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface CoordinatorDiffModalProps {
   analysis: CoordinatorBatchAnalysis | null;
@@ -14,6 +16,9 @@ export const CoordinatorDiffModal: React.FC<CoordinatorDiffModalProps> = ({
   onCancel,
 }) => {
   const [decisions, setDecisions] = useState<Record<string, 'incoming' | 'existing'>>({});
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const isOpen = Boolean(analysis && analysis.conflicts.length > 0);
+  useDialogFocus(isOpen, dialogRef);
 
   useEffect(() => {
     if (!analysis) return;
@@ -36,7 +41,7 @@ export const CoordinatorDiffModal: React.FC<CoordinatorDiffModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [analysis, onCancel]);
 
-  if (!analysis || analysis.conflicts.length === 0) return null;
+  if (!isOpen || !analysis) return null;
 
   const setAll = (choice: 'incoming' | 'existing') => {
     const next: Record<string, 'incoming' | 'existing'> = {};
@@ -46,9 +51,11 @@ export const CoordinatorDiffModal: React.FC<CoordinatorDiffModalProps> = ({
     setDecisions(next);
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 no-print"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 no-print outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="coordinator-diff-title"
@@ -91,6 +98,13 @@ export const CoordinatorDiffModal: React.FC<CoordinatorDiffModalProps> = ({
             {analysis.unchangedCount > 0 && (
               <span>
                 Bez zmian: <strong className="text-slate-900">{analysis.unchangedCount}</strong>
+              </span>
+            )}
+            {analysis.supersededInBatchCount > 0 && (
+              <span className="text-slate-700">
+                Pominięto{' '}
+                <strong className="text-slate-900">{analysis.supersededInBatchCount}</strong>{' '}
+                starszych wersji tych samych kart z wczytanej partii (zachowano najnowsze).
               </span>
             )}
           </div>
@@ -262,4 +276,6 @@ export const CoordinatorDiffModal: React.FC<CoordinatorDiffModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };

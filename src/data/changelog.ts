@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.11';
+export const APP_VERSION = '1.8.12';
 export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.12',
+    date: 'grudzień 2026',
+    title: 'Poprawki audytowe: kolejność paczek koordynatora, dostępność (WCAG), RODO i optymalizacja PWA',
+    summary:
+      'Wdrożono pakiet poprawek po audycie wersji 1.8.11: naprawiono niedeterministyczne sortowanie paczek koordynatora niezależnie od kolejności plików, dodano pułapki fokusu i blokadę tła (inert) we wszystkich oknach dialogowych, powiązano etykiety pól formularzy, doprecyzowano RODO i trwałość danych przeglądarki, uzupełniono noty licencyjne, usunięto robocze pliki Markdown z katalogu publikowanego, zwiększono kontrast wydruków oraz wyeliminowano duplikat html2canvas z paczki produkcyjnej.',
+    changes: [
+      'Naprawiono klasyfikację wieloplikowych paczek od nauczycieli w Zbiorczym sprawozdaniu koordynatora (sortowanie deterministyczne według exportedAt, packageId i kolejności wejścia bez mutacji tablicy) oraz dodano czytelne liczniki i komunikaty o pominiętych starszych wersjach kart z wczytanej partii (CoordinatorDiffModal, ZbiorczeEfektyForm).',
+      'Wprowadzono pełną obsługę fokusu i dostępności WCAG w oknach dialogowych (useDialogFocus z pułapką Tab/Shift+Tab, powrotem fokusu po zamknięciu i ref-counted atrybutem inert na tle oraz bezpiecznymi portalami do body), a także automatyczne wiązanie <label htmlFor> i aria-label w komponentach formularzy (Field, ProfileComboInput, ProfileView, WnioskiDatabaseView i formularze kart).',
+      'Dodano wywołanie navigator.storage.persist() i wskaźnik trwałości danych przeglądarki w zakładce „Kopia JSON” (z zaleceniem kopii JSON/ZIP oraz instalacji na ekranie głównym iOS/iPadOS), niedrukowaną podpowiedź minimalizacji danych osobowych (Regulamin § 5.3) w czterech formularzach z danymi uczniów oraz ciemniejszy kontrast pustych komunikatów w wydrukach A4 (text-slate-600).',
+      'Zaktualizowano ostrzeżenie RODO przy eksporcie paczki do koordynatora, doprecyzowano zapisy o localStorage/sessionStorage i paczkach koordynatora w Regulaminie oraz poprawiono literówkę w dokumencie prawnym, zaktualizowano public/THIRD_PARTY_NOTICES.txt o wszystkie pakiety produkcyjne i fonty @fontsource/*, przeniesiono roboczy prompt z public/assets/ do docs/ oraz skonfigurowano alias html2canvas -> html2canvas-pro redukujący precache PWA; rozszerzono testy Vitest i jsdom do 124 scenariuszy.',
+    ],
+  },
   {
     version: '1.8.11',
     date: 'grudzień 2026',

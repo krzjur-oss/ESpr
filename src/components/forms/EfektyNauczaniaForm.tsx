@@ -398,9 +398,9 @@ export const EfektyNauczaniaForm: React.FC<Props> = ({
         <div className="space-y-5">
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-4">
-              <label className="text-xs font-medium text-slate-700">
+              <span className="text-xs font-medium text-slate-700">
                 Podsumowanie efektów zindywidualizowanej ścieżki kształcenia
-              </label>
+              </span>
               <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
@@ -427,9 +427,9 @@ export const EfektyNauczaniaForm: React.FC<Props> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-4">
-              <label className="text-xs font-medium text-slate-700">
+              <span className="text-xs font-medium text-slate-700">
                 Udział w konkursach, zawodach międzyszkolnych i sukcesy uczniów
-              </label>
+              </span>
               <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"

@@ -318,12 +318,18 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
         parts.push(`błędy w ${errors.length} plikach (${errors[0]})`);
       }
 
+      const supersededMessage =
+        analysis.supersededInBatchCount > 0
+          ? `Pominięto ${analysis.supersededInBatchCount} starszych wersji tych samych kart z wczytanej partii (zachowano najnowsze).`
+          : '';
+      const baseMessage =
+        parts.length > 0
+          ? `${parts.join('; ')}.`
+          : 'Wszystkie wybrane karty znajdują się już na liście bez zmian.';
+
       setImportFeedback({
         type: applied.addedCount > 0 ? 'success' : 'info',
-        message:
-          parts.length > 0
-            ? `${parts.join('; ')}.`
-            : 'Wszystkie wybrane karty znajdują się już na liście bez zmian.',
+        message: supersededMessage ? `${baseMessage} ${supersededMessage}` : baseMessage,
       });
     } finally {
       setIsImportingCards(false);
@@ -354,13 +360,18 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
       parts.push(`zachowano ${keptExisting} bez zmian`);
     }
 
+    const supersededMessage =
+      pendingDiffAnalysis.supersededInBatchCount > 0
+        ? ` Pominięto ${pendingDiffAnalysis.supersededInBatchCount} starszych wersji tych samych kart z wczytanej partii (zachowano najnowsze).`
+        : '';
+
     setPendingDiffAnalysis(null);
     setImportFeedback({
       type: applied.addedCount > 0 || applied.updatedCount > 0 ? 'success' : 'info',
       message:
-        parts.length > 0
+        (parts.length > 0
           ? `Zastosowano decyzje: ${parts.join(', ')}. Kliknij „Zaczytaj z kart”, aby przeliczyć tabelę zbiorczą.`
-          : 'Zachowano dotychczasowe wersje kart.',
+          : 'Zachowano dotychczasowe wersje kart.') + supersededMessage,
     });
   };
 

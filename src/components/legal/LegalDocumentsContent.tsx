@@ -101,7 +101,7 @@ export const RegulaminContent: React.FC = () => {
             <strong>Bezpłatnego użytku nauczycieli i specjalistów szkolnych</strong> — przygotowywania roboczych kart, zestawień i sprawozdań semestralnych oraz rocznych, kart informacyjnych oraz podsumowań pracy w ramach obowiązków zawodowych (zarówno w szkole, jak i w domu).
           </li>
           <li>
-            <strong>Użytku edukacyjnego i instytucjonalnego</strong> — nieodpłatnego wykorzystania w placówkach oświatowych (przedszola, szkoły podstawowe i ponadpodstawowe, szkoły specjalne, uczelnie, świetlice, poradnie, placówki opiekuńczo-wychowawcze i terapeutyczne).
+            <strong>Użytku edukacyjnego i instytucjonalnego</strong> — nieodpłatnego wykorzystania w placówkach oświatowych (przedszkola, szkoły podstawowe i ponadpodstawowe, szkoły specjalne, uczelnie, świetlice, poradnie, placówki opiekuńczo-wychowawcze i terapeutyczne).
           </li>
           <li>
             <strong>Użytku domowego / prywatnego</strong> — korzystania przez osoby fizyczne w celach własnych i samokształceniowych.
@@ -166,11 +166,11 @@ export const RegulaminContent: React.FC = () => {
           <h4 className="text-sm font-semibold text-slate-900">5.1. Zakres i sposób przetwarzania danych</h4>
           <ul className="list-disc pl-5 space-y-1">
             <li>Aplikacja nie wymaga rejestracji ani logowania, nie używa plików cookie śledzących ani systemów analitycznych czy reklamowych.</li>
-            <li>Treść formularzy, dokumentów, profilu nauczyciela oraz baz użytkownika jest przechowywana lokalnie w bazie przeglądarki <strong>IndexedDB</strong> (a przy jednorazowej migracji starszych wersji przenoszona z <code>localStorage</code> do <code>IndexedDB</code>).</li>
+            <li>Treść formularzy, dokumentów, profilu nauczyciela oraz baz użytkownika jest przechowywana lokalnie w bazie przeglądarki <strong>IndexedDB</strong> (a przy jednorazowej migracji starszych wersji przenoszona z <code>localStorage</code> do <code>IndexedDB</code>). Poza bazą <code>IndexedDB</code> aplikacja zapisuje w <code>localStorage</code> i <code>sessionStorage</code> wyłącznie dane techniczne niezbędne do działania (znacznik akceptacji regulaminu, metadane przypomnienia o kopii, ostatnio widziana wersja aplikacji, znacznik przeładowania po aktualizacji) — zapisy te nie służą do śledzenia.</li>
             <li>Przegląd kodu Aplikacji nie wykazuje wysyłania treści dokumentów ani wpisów użytkownika do backendu aplikacji.</li>
             <li>Aplikacja jest publikowana jako statyczna aplikacja webowa (domyślnie przygotowana do publikacji na GitHub Pages lub wskazanym hostingu statycznym). Podczas pobierania strony dostawca hostingu może przetwarzać dane techniczne połączenia (np. żądania HTTP/HTTPS, metadane sieciowe) zgodnie ze swoją dokumentacją i konfiguracją.</li>
             <li>Mechanizm PWA (Service Worker) pobiera i buforuje lokalnie wyłącznie statyczne zasoby samej Aplikacji (skrypty, style, fonty, ikony, dokument HTML) w celu umożliwienia pracy offline.</li>
-            <li>Aplikacja <strong>nie szyfruje automatycznie</strong> danych w bazie IndexedDB ani eksportowanych plików JSON, ZIP i paczek nadzoru.</li>
+            <li>Aplikacja <strong>nie szyfruje automatycznie</strong> danych w bazie IndexedDB ani eksportowanych plików JSON, ZIP, paczek nadzoru i paczek przekazywanych koordynatorowi zespołu („Wyślij do koordynatora”).</li>
           </ul>
         </div>
 
@@ -201,9 +201,9 @@ export const RegulaminContent: React.FC = () => {
         <div className="space-y-2">
           <h4 className="text-sm font-semibold text-slate-900">5.4. Kopie zapasowe i bezpieczeństwo</h4>
           <ul className="list-disc pl-5 space-y-1">
-            <li>Baza IndexedDB oraz eksportowane pliki JSON, archiwa ZIP i paczki nadzoru nie są szyfrowane przez Aplikację i mogą zawierać dane osobowe uczniów i nauczycieli.</li>
+            <li>Baza IndexedDB oraz eksportowane pliki JSON, archiwa ZIP, paczki nadzoru i paczki przekazywane koordynatorowi zespołu („Wyślij do koordynatora”) nie są szyfrowane przez Aplikację i mogą zawierać dane osobowe uczniów i nauczycieli.</li>
             <li>Korzystaj z Aplikacji wyłącznie na kontach systemowych chronionych hasłem, z włączoną blokadą ekranu, bezpiecznym nośnikiem i ograniczonym dostępem osób nieuprawnionych.</li>
-            <li>Nie przesyłaj plików kopii zapasowych ani paczek nadzoru zwykłym, niezabezpieczonym kanałem komunikacji; po zakończeniu pracy na urządzeniu współdzielonym usuń pobrane pliki i wyczyść dane witryny.</li>
+            <li>Nie przesyłaj plików kopii zapasowych, paczek nadzoru ani paczek dla koordynatora zwykłym, niezabezpieczonym kanałem komunikacji; po zakończeniu pracy na urządzeniu współdzielonym usuń pobrane pliki i wyczyść dane witryny.</li>
             <li>Usunięcie danych witryny w przeglądarce lub funkcja „Wyczyść wszystkie dane” czyści bazę IndexedDB, lecz <strong>nie usuwa</strong> plików kopii (`.json`, `.zip`) zapisanych wcześniej na dysku lub nośniku zewnętrznym.</li>
           </ul>
         </div>
@@ -244,7 +244,7 @@ export const RegulaminContent: React.FC = () => {
           <p className="font-semibold text-slate-800">Archiwum wersji dokumentów prawnych:</p>
           <p>· Wersja 1.0 — 24.11.2026 r. (pierwotne wydanie Regulaminu i WLDE)</p>
           <p>· Wersja 1.8.0 — 26.11.2026 r. (dostosowanie do eksportu ZIP, PDF, blokady kart i zgody startowej)</p>
-          <p>· Wersja {LEGAL_DOCUMENTS_VERSION} — data wejścia w życie: do uzupełnienia przez wydawcę (wymagane przed publikacją) (doprecyzowanie RODO, statusu pomocniczego, limitów importu oraz wyjątków ustawowych pr. aut.; obowiązuje także dla aplikacji v{APP_VERSION})</p>
+          <p>· Wersja {LEGAL_DOCUMENTS_VERSION} — data wejścia w życie: do uzupełnienia przez wydawcę (wymagane przed publikacją) (doprecyzowanie RODO, statusu pomocniczego, limitów importu oraz wyjątków ustawowych pr. aut.; doprecyzowanie treści 1.8.12: paczki koordynatora i techniczne zapisy localStorage/sessionStorage; obowiązuje także dla aplikacji v{APP_VERSION})</p>
         </div>
       </section>
 

@@ -7,6 +7,7 @@ import {
 } from '../../types/reports';
 import {
   ConclusionsField,
+  DataMinimizationHint,
   Field,
   FormTopBar,
   SectionHeader,
@@ -75,6 +76,8 @@ export const PodsumowanieSpecjalistyForm: React.FC<Props> = ({
         onToggleLock={onToggleLock}
         onResetDoc={onRequestReset}
       />
+
+      <DataMinimizationHint />
 
       <fieldset
         disabled={Boolean(doc.isLocked)}
