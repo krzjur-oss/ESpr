@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.12';
+export const APP_VERSION = '1.8.13';
 export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,19 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.13',
+    date: 'grudzień 2026',
+    title: 'Rzeczywisty podział stron A4 z numeracją, marginesy 20 mm oraz ochrona spójników',
+    summary:
+      'Wdrożono fizyczną paginację arkuszy A4 (z numeracją „str. X z Y” w dolnej stopce każdego dokumentu), ujednolicono symetryczne marginesy urzędowe 20 mm z lewej i prawej strony w podglądach, eksporcie PDF i druku systemowym, zabezpieczono jednoliterowe polskie spójniki twardą spacją w całym programie oraz poprawiono zawijanie długich tekstów i wykropkowanych linii.',
+    changes: [
+      'Dodano rzeczywisty podział dokumentów na osobne arkusze A4 z odstępem między stronami w Podglądzie na żywo, Podglądzie A4 (Kreator i Nadzór dyrektora), bezpośrednim eksporcie PDF oraz druku systemowym (PaginatedA4Document, a4Pagination.ts) — z automatycznym przenoszeniem długich akapitów i wierszy tabel, powtarzaniem nagłówków tabel na kolejnych stronach oraz centralną dolną stopką numeracji („str. X z Y”, liczoną od 1 dla każdego dokumentu osobno, również „str. 1 z 1”).',
+      'Ujednolicono lewy i prawy margines arkuszy A4 do równych 20 mm (padding 14mm 20mm 11mm 20mm) w podglądach ekranowych, eksporcie pojedynczych i wielostronicowych plików PDF (blokada szerokości offsetWidth w pdfExport.ts) oraz w arkuszu @media print, a także poprawiono poziome przewijanie powiększonego podglądu bez ucinania lewej krawędzi (ScaledA4PreviewStack).',
+      'Wprowadzono automatyczne wiązanie jednoliterowych polskich spójników i przyimków (a, i, o, u, w, z, niezależnie od wielkości liter) twardą spacją (\\u00A0) poprzez moduł polishTypography.ts we wszystkich wydrukach A4, paginacji, stopkach stron, etykietach i komunikatach formularzy (FormPrimitives) oraz zestawieniach Nadzoru dyrektora — bez ingerencji w wartości wpisywane w polach edycyjnych.',
+      'Zastąpiono niełamliwe ciągi kropek w formularzach wydruków elastycznymi liniami kropkowanymi i łamliwymi segmentami, dodano bezpieczne zawijanie długich wyrazów (overflow-wrap: anywhere) oraz wyrównano paddingi i obramowania paneli w Edytorze i Nadzorze dyrektora; rozbudowano testy automatyczne Vitest i jsdom do 137 scenariuszy w 9 plikach testowych.',
+    ],
+  },
   {
     version: '1.8.12',
     date: 'grudzień 2026',

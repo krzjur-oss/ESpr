@@ -40,22 +40,96 @@
 }
 
 /* A4 Paper simulation inside Print Preview */
-.a4-sheet {
+.a4-document {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
   width: 210mm;
-  min-height: 297mm;
+}
+
+.a4-sheet,
+.a4-page {
+  width: 210mm;
+  max-width: 100%;
   background: #ffffff;
   color: #0f172a;
   box-shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.08), 0 1px 4px rgba(15, 23, 42, 0.04);
   border: 1px solid #e2e8f0;
-  padding: 15mm 16mm;
+  padding: 14mm 20mm 11mm 20mm;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+.a4-page-body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.a4-page-body p,
+.a4-page-body li,
+.a4-page-body span {
+  overflow-wrap: anywhere;
+}
+
+.a4-page-body table {
+  width: 100%;
+  max-width: 100%;
+  border-collapse: collapse;
+}
+
+.a4-page-body th,
+.a4-page-body td {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.a4-page--auto {
+  min-height: 297mm;
+}
+
+.a4-page--measured {
+  height: 297mm;
+  min-height: 297mm;
+  max-height: 297mm;
+  overflow: hidden;
+}
+
+.a4-page-footer {
+  padding-top: 2.5mm;
+  margin-top: auto;
+  border-top: 1px solid #e2e8f0;
+  text-align: center;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+@media screen {
+  .print-only-root {
+    position: fixed;
+    left: -120000px;
+    top: 0;
+    width: 210mm;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: -1;
+    overflow: hidden;
+  }
 }
 
 /* Dedicated print styles */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 13mm 14mm;
+    margin: 0;
   }
 
   html,
@@ -79,6 +153,11 @@
     display: block !important;
     min-height: auto !important;
     height: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
     overflow: visible !important;
     background: #ffffff !important;
   }
@@ -86,19 +165,44 @@
   .print-only-root {
     display: block !important;
     position: static !important;
-    width: 100% !important;
-    margin: 0 !important;
+    left: auto !important;
+    visibility: visible !important;
+    width: 210mm !important;
+    margin: 0 auto !important;
     padding: 0 !important;
     overflow: visible !important;
   }
 
-  .a4-sheet {
-    width: 100% !important;
-    min-height: auto !important;
+  .a4-document {
+    display: block !important;
+    width: 210mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .a4-sheet,
+  .a4-page {
+    width: 210mm !important;
+    max-width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    box-sizing: border-box !important;
     border: none !important;
     box-shadow: none !important;
-    padding: 0 !important;
+    padding: 14mm 20mm 11mm 20mm !important;
     margin: 0 !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .a4-document-last > .a4-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
   }
 
   .print-page-break {
@@ -122,3 +226,4 @@
     page-break-inside: avoid;
   }
 }
+

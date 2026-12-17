@@ -377,4 +377,86 @@ describe('Direct PDF export (jsPDF + html2canvas-pro)', () => {
     expect(canvas1.height).toBe(0);
     expect(bodyChildren).toHaveLength(0);
   });
+
+  it('eksportuje paginowany dokument .a4-document z wieloma arkuszami .a4-page 1:1 bez wtórnego cięcia', async () => {
+    const page1 = createFakeElement('article');
+    const page2 = createFakeElement('article');
+    const docWrapper = createFakeElement('div') as FakeElementStub & {
+      querySelectorAll: (selector: string) => FakeElementStub[];
+    };
+    const clonedPage1 = createFakeElement('article');
+    const clonedPage2 = createFakeElement('article');
+    const clonedDocWrapper = createFakeElement('div') as FakeElementStub & {
+      querySelectorAll: (selector: string) => FakeElementStub[];
+    };
+    clonedDocWrapper.querySelectorAll = (sel: string) =>
+      sel === '.a4-page' ? [clonedPage1, clonedPage2] : [];
+    docWrapper.querySelectorAll = (sel: string) => (sel === '.a4-page' ? [page1, page2] : []);
+    docWrapper.cloneNode = () => clonedDocWrapper;
+
+    html2CanvasSpy
+      .mockResolvedValueOnce(createFakeCanvas(1588, 2245))
+      .mockResolvedValueOnce(createFakeCanvas(1588, 2245));
+
+    const res = await exportElementsToPdf(
+      [docWrapper as unknown as HTMLElement],
+      'wielostronicowe-sprawozdanie'
+    );
+
+    expect(res).toEqual({
+      ok: true,
+      filename: 'wielostronicowe-sprawozdanie.pdf',
+      pageCount: 2,
+    });
+    expect(html2CanvasSpy).toHaveBeenCalledTimes(2);
+    expect(html2CanvasSpy.mock.calls[0]?.[0]).toBe(clonedPage1);
+    expect(html2CanvasSpy.mock.calls[1]?.[0]).toBe(clonedPage2);
+    expect(addPageSpy).toHaveBeenCalledTimes(1);
+    expect(addImageSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('wymusza symetryczne marginesy 20 mm (14mm 20mm 11mm 20mm) i szerokość offsetWidth przy eksporcie PDF', async () => {
+    const page = createFakeElement('article');
+    page.offsetWidth = 794;
+    page.scrollWidth = 860;
+    const clonedPage = createFakeElement('article');
+    clonedPage.offsetWidth = 794;
+    clonedPage.scrollWidth = 860;
+    (clonedPage as FakeElementStub & { classList: FakeElementStub['classList'] & { contains?: (n: string) => boolean } }).classList.contains =
+      (name: string) => name === 'a4-page';
+
+    const docWrapper = createFakeElement('div') as FakeElementStub & {
+      querySelectorAll: (selector: string) => FakeElementStub[];
+    };
+    const clonedDocWrapper = createFakeElement('div') as FakeElementStub & {
+      querySelectorAll: (selector: string) => FakeElementStub[];
+    };
+    docWrapper.querySelectorAll = (sel: string) => (sel === '.a4-page' ? [page] : []);
+    clonedDocWrapper.querySelectorAll = (sel: string) =>
+      sel === '.a4-page' ? [clonedPage] : [];
+    docWrapper.cloneNode = () => clonedDocWrapper;
+
+    html2CanvasSpy.mockResolvedValueOnce(createFakeCanvas(1588, 2245));
+
+    const res = await exportElementsToPdf(
+      [docWrapper as unknown as HTMLElement],
+      'symetryczne-marginesy'
+    );
+
+    expect(res.ok).toBe(true);
+    expect(clonedPage.style.padding).toBe('14mm 20mm 11mm 20mm');
+    expect(clonedPage.style.width).toBe('210mm');
+    expect(clonedPage.style.maxWidth).toBe('210mm');
+    expect(clonedPage.style.boxSizing).toBe('border-box');
+    expect(clonedPage.style.overflowX).toBe('hidden');
+    expect(html2CanvasSpy).toHaveBeenCalledWith(
+      clonedPage,
+      expect.objectContaining({
+        width: 794,
+        windowWidth: 794,
+        scrollX: 0,
+        scrollY: 0,
+      })
+    );
+  });
 });

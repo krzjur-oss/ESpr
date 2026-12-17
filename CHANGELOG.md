@@ -4,6 +4,19 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.13] — grudzień 2026
+
+**Rzeczywisty podział stron A4 z numeracją, marginesy 20 mm oraz ochrona spójników**
+
+Wdrożono fizyczną paginację arkuszy A4 (z numeracją stron w stopce każdego dokumentu), symetryczne marginesy urzędowe `20 mm` po lewej i prawej stronie oraz ochronę polskich spójników jednoliterowych przed pozostawaniem na końcu wiersza.
+
+- **Rzeczywisty podział stron A4 i stopka numeracji:** Dodano komponent `PaginatedA4Document` (`src/components/print/PaginatedA4Document.tsx`) oraz silnik pomiarowy `src/utils/a4Pagination.ts`, dzielący każdy dokument na osobne arkusze A4 z odstępem między stronami w Podglądzie na żywo, Podglądzie A4 (Kreator i Nadzór dyrektora), bezpośrednim eksporcie PDF oraz druku systemowym (`@media print`). Nagłówki tabel powtarzają się na kolejnych stronach, długie akapity dzielą się na granicach zdań, a wyśrodkowana stopka dolna wyświetla numerację `str. X z Y` osobno dla każdego dokumentu (również `str. 1 z 1`).
+- **Równe marginesy `20 mm` i brak przycinania podglądu:** Ujednolicono padding arkuszy `.a4-sheet` / `.a4-page` w `src/index.css` oraz w klonach offscreen eksportu PDF (`src/utils/pdfExport.ts`) do `14mm 20mm 11mm 20mm`, zablokowano szerokość renderowania `html2canvas` do `offsetWidth` (`width` / `windowWidth`) oraz poprawiono przewijanie powiększonego podglądu w `ScaledA4PreviewStack.tsx`.
+- **Ochrona spójników jednoliterowych (`a, i, o, u, w, z`):** Dodano moduł `src/utils/polishTypography.ts` (`bindPolishOrphans` oraz `formatPolishReactNode`), automatycznie wiążący twardą spacją (`\u00A0`) jednoliterowe spójniki i przyimki w wydrukach A4, paginacji, stopkach stron, etykietach formularzy (`FormPrimitives.tsx`, `UzasadnienieNieklasyfikowaniaForm.tsx`, `ZbiorczeEfektyForm.tsx`) oraz widokach Nadzoru dyrektora (`DirectorSupervisionView.tsx`), bez zmiany wartości wpisywanych w polach tekstowych.
+- **Zawijanie tekstu i symetria interfejsu:** Zastąpiono długie niełamliwe ciągi kropek w `PrintDocumentRenderer.tsx` liniami kropkowanymi i łamliwymi segmentami (`<wbr />`), wymuszono bezpieczne zawijanie długich wyrazów (`overflow-wrap: anywhere`), wyrównano paddingi i obramowania w `App.tsx` oraz `DirectorSupervisionView.tsx` i rozszerzono testy Vitest (`polishTypography.test.ts`, `a4Pagination.test.ts`, `pdfExport.test.ts`, `regression.test.ts`, `uiFlow.test.tsx`) do **137 scenariuszy** w 9 plikach testowych.
+
+---
+
 ## [1.8.12] — grudzień 2026
 
 **Poprawki audytowe: kolejność paczek koordynatora, dostępność (WCAG), RODO i optymalizacja PWA**

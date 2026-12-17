@@ -41,6 +41,7 @@ import {
   ParsedCoordinatorPackage,
   validateAndParseCoordinatorPackageJson,
 } from '../../utils/storage';
+import { bindPolishOrphans } from '../../utils/polishTypography';
 import { CoordinatorDiffModal } from '../CoordinatorDiffModal';
 import {
   ConclusionsField,
@@ -505,13 +506,15 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
       {/* 02. Agregacja danych z klas */}
       <section>
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-2 mb-4">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]">
               <span className="font-mono-tabular text-blue-900 mr-2">02.</span>
-              Zestawienie klas i realizacji podstawy programowej
+              {bindPolishOrphans('Zestawienie klas i realizacji podstawy programowej')}
             </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Wczytaj pliki kart od nauczycieli albo dodaj wiersze ręcznie i przelicz zestawienie zbiorcze
+            <p className="mt-0.5 text-xs text-slate-500 [overflow-wrap:anywhere]">
+              {bindPolishOrphans(
+                'Wczytaj pliki kart od nauczycieli albo dodaj wiersze ręcznie i przelicz zestawienie zbiorcze'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -541,15 +544,17 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
         {/* Received Subject Cards from Teachers */}
         <div className="mb-5 rounded-lg border border-slate-200 bg-white overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3">
-            <div>
-              <h4 className="text-xs font-semibold text-slate-900">
+            <div className="min-w-0 flex-1">
+              <h4 className="text-xs font-semibold text-slate-900 [overflow-wrap:anywhere]">
                 Karty przedmiotowe otrzymane od nauczycieli{' '}
                 <span className="font-mono-tabular text-slate-500 font-normal">
                   ({receivedCards.length})
                 </span>
               </h4>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Zaimportowane pliki trafiają wyłącznie do tego sprawozdania i nie powiększają listy Twoich dokumentów.
+              <p className="mt-0.5 text-[11px] text-slate-500 [overflow-wrap:anywhere]">
+                {bindPolishOrphans(
+                  'Zaimportowane pliki trafiają wyłącznie do tego sprawozdania i nie powiększają listy Twoich dokumentów.'
+                )}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -616,8 +621,10 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
           )}
 
           {receivedCards.length === 0 ? (
-            <div className="px-4 py-5 text-center text-xs text-slate-500">
-              Brak wczytanych kart od nauczycieli. Poproś członków zespołu o wyeksportowanie paczki przyciskiem „Wyślij do koordynatora” i wczytaj otrzymane pliki JSON tutaj.
+            <div className="px-4 py-5 text-center text-xs text-slate-500 [overflow-wrap:anywhere]">
+              {bindPolishOrphans(
+                'Brak wczytanych kart od nauczycieli. Poproś członków zespołu o wyeksportowanie paczki przyciskiem „Wyślij do koordynatora” i wczytaj otrzymane pliki JSON tutaj.'
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">

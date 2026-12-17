@@ -22,6 +22,7 @@ import {
   getProfileYearOptions,
 } from './ProfileComboInput';
 import { stripTrailingPercent } from '../../utils/documentFactory';
+import { bindPolishOrphans } from '../../utils/polishTypography';
 
 interface Props {
   doc: UzasadnienieNieklasyfikowaniaDoc;
@@ -228,25 +229,27 @@ export const UzasadnienieNieklasyfikowaniaForm: React.FC<Props> = ({
             </Field>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-2 text-xs text-slate-700 leading-relaxed">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-2 text-xs text-slate-700 leading-relaxed [overflow-wrap:anywhere]">
             <p className="font-semibold text-slate-900">
-              Treść oficjalnego uzasadnienia na wydruku:
+              {bindPolishOrphans('Treść oficjalnego uzasadnienia na wydruku:')}
             </p>
             <p>
-              W wyniku klasyfikacji {isAnnual ? 'rocznej' : 'śródrocznej'} uczeń/uczennica nie
-              uzyskał/a podstaw do ustalenia {isAnnual ? 'rocznej' : 'śródrocznej'} oceny
-              klasyfikacyjnej z powodu{' '}
+              {bindPolishOrphans(
+                `W wyniku klasyfikacji ${isAnnual ? 'rocznej' : 'śródrocznej'} uczeń/uczennica nie uzyskał/a podstaw do ustalenia ${isAnnual ? 'rocznej' : 'śródrocznej'} oceny klasyfikacyjnej z powodu `
+              )}
               <strong className="font-mono-tabular text-slate-900">
                 {stripTrailingPercent(doc.absencePercent) || '..........'} %
               </strong>{' '}
-              nieobecności na zajęciach.
+              {bindPolishOrphans('nieobecności na zajęciach.')}
             </p>
             <p>
-              Pomimo działań podjętych przez nauczyciela uczeń/uczennica nie opanował podstawowych
-              umiejętności i wiadomości, które umożliwiałyby uzyskanie pozytywnej oceny{' '}
-              {isAnnual
-                ? `w roku szkolnym ${doc.schoolYear || '..........'}.`
-                : `w I półroczu roku szkolnego ${doc.schoolYear || '..........'}.`}
+              {bindPolishOrphans(
+                `Pomimo działań podjętych przez nauczyciela uczeń/uczennica nie opanował podstawowych umiejętności i wiadomości, które umożliwiałyby uzyskanie pozytywnej oceny ${
+                  isAnnual
+                    ? `w roku szkolnym ${doc.schoolYear || '..........'}.`
+                    : `w I półroczu roku szkolnego ${doc.schoolYear || '..........'}.`
+                }`
+              )}
             </p>
           </div>
 

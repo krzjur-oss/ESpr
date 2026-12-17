@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   AlertTriangle,
@@ -46,6 +46,7 @@ import { UzasadnienieNieklasyfikowaniaForm } from './components/forms/Uzasadnien
 import { ZbiorczeEfektyForm } from './components/forms/ZbiorczeEfektyForm';
 import { ClassCollectivePrintSheet } from './components/print/ClassCollectivePrintSheet';
 import { PrintDocumentRenderer } from './components/print/PrintDocumentRenderer';
+import { ScaledA4PreviewStack } from './components/print/ScaledA4PreviewStack';
 import {
   OpenSaveTemplateParams,
   OpenTemplatePickerParams,
@@ -223,6 +224,10 @@ export default function App() {
   const [sidebarSortBy, setSidebarSortBy] = useState<DocumentSortOption>('newest');
   const [selectedPrintIds, setSelectedPrintIds] = useState<string[]>([]);
   const [previewZoom, setPreviewZoom] = useState<number>(0.72);
+  const [docPageCounts, setDocPageCounts] = useState<Record<string, number>>({});
+  const handleDocPageCountChange = useCallback((docId: string, count: number) => {
+    setDocPageCounts((prev) => (prev[docId] === count ? prev : { ...prev, [docId]: count }));
+  }, []);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [rolloverOpen, setRolloverOpen] = useState(false);
   const [templatePickerTarget, setTemplatePickerTarget] =
@@ -1418,6 +1423,10 @@ export default function App() {
         setupPrintState();
       });
 
+      if (typeof document !== 'undefined' && document.fonts && 'ready' in document.fonts) {
+        await Promise.resolve(document.fonts.ready).catch(() => undefined);
+      }
+
       await new Promise<void>((resolve) => {
         window.requestAnimationFrame(() => {
           window.requestAnimationFrame(() => {
@@ -1427,9 +1436,15 @@ export default function App() {
       });
 
       const container = printAreaRef.current;
-      const sheets = container
-        ? Array.from(container.querySelectorAll<HTMLElement>('.a4-sheet'))
+      const paginatedDocs = container
+        ? Array.from(container.querySelectorAll<HTMLElement>('.a4-document'))
         : [];
+      const sheets =
+        paginatedDocs.length > 0
+          ? paginatedDocs
+          : container
+            ? Array.from(container.querySelectorAll<HTMLElement>('.a4-sheet'))
+            : [];
       const result = await exportElementsToPdf(sheets, filename, {
         signal: controller.signal,
         onProgress: (nextProgress) => {
@@ -2352,8 +2367,14 @@ export default function App() {
                 >
                   {/* Form Editor Pane */}
                   {layoutMode !== 'preview' && (
-                    <div className="overflow-y-auto p-5 md:p-8 bg-white border-r border-slate-200 custom-scrollbar">
-                      <div className="mx-auto max-w-2xl">
+                    <div
+                      className={`overflow-y-auto px-5 py-6 md:px-8 md:py-8 bg-white custom-scrollbar min-w-0 ${
+                        layoutMode === 'split'
+                          ? 'border-b xl:border-b-0 xl:border-r border-slate-200'
+                          : ''
+                      }`}
+                    >
+                      <div className="mx-auto max-w-2xl min-w-0">
                         <TemplatesProvider
                           value={{
                             templatesCount: state.customTemplates.length,
@@ -2497,14 +2518,24 @@ export default function App() {
 
                   {/* Live Print Preview Pane */}
                   {layoutMode !== 'editor' && (
-                    <div className="overflow-auto bg-slate-100/90 p-4 md:p-6 custom-scrollbar">
+                    <div className="overflow-auto bg-slate-100/90 px-4 py-5 md:px-6 md:py-6 custom-scrollbar min-w-0">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-600">
-                          Podgląd wydruku A4 (
-                          {printMode === 'all'
-                            ? `komplet${yearFilter !== 'all' ? ` ${yearFilter}` : ''}: ${docsToPrint.length} dok.`
-                            : 'bieżąca karta'}
-                          )
+                        <span className="text-xs font-medium text-slate-600 tabular-nums">
+                          {(() => {
+                            const totalPreviewPages = docsToPrint.reduce(
+                              (sum, d) => sum + (docPageCounts[d.id] ?? 1),
+                              0
+                            );
+                            return (
+                              <>
+                                Podgląd wydruku A4 (
+                                {printMode === 'all'
+                                  ? `komplet${yearFilter !== 'all' ? ` ${yearFilter}` : ''}: ${docsToPrint.length} dok. · ${totalPreviewPages} str. A4`
+                                  : `bieżąca karta · ${totalPreviewPages} str. A4`}
+                                )
+                              </>
+                            );
+                          })()}
                         </span>
                         <div className="flex items-center gap-1 rounded-md border border-slate-300 bg-white p-0.5 text-xs">
                           {[0.5, 0.72, 0.88, 1].map((z) => (
@@ -2524,23 +2555,16 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="flex flex-col items-center">
-                        <div
-                          style={{
-                            transform: `scale(${previewZoom})`,
-                            transformOrigin: 'top center',
-                            width: '210mm',
-                          }}
-                        >
-                          {docsToPrint.map((doc, index) => (
-                            <PrintDocumentRenderer
-                              key={doc.id}
-                              doc={doc}
-                              isLast={index === docsToPrint.length - 1}
-                            />
-                          ))}
-                        </div>
-                      </div>
+                      <ScaledA4PreviewStack zoom={previewZoom}>
+                        {docsToPrint.map((doc, index) => (
+                          <PrintDocumentRenderer
+                            key={doc.id}
+                            doc={doc}
+                            isLast={index === docsToPrint.length - 1}
+                            onPageCountChange={handleDocPageCountChange}
+                          />
+                        ))}
+                      </ScaledA4PreviewStack>
                     </div>
                   )}
                 </div>
@@ -2607,7 +2631,7 @@ export default function App() {
       </footer>
 
       {/* Dedicated print-only container using loaded styles & @media print */}
-      <div id="print-area" ref={printAreaRef} className="hidden print:block print-only-root">
+      <div id="print-area" ref={printAreaRef} aria-hidden="true" className="print-only-root">
         {printSupervisionReports !== null
           ? printSupervisionReports.map((report, index) => (
               <ClassCollectivePrintSheet

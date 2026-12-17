@@ -387,7 +387,7 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
       const html = renderToStaticMarkup(
         React.createElement(PrintDocumentRenderer, { doc, isLast: true })
       );
-      expect(html).toContain('Szkoła Podstawowa nr 1 w Łodzi');
+      expect(html).toContain('Szkoła Podstawowa nr 1 w\u00A0Łodzi');
       expect(html).toContain('Zażółć Gęślą Jaźń');
       // Skrypty muszą zostać bezpiecznie wyescapowane przez Reacta
       expect(html).not.toContain('<script>alert(1)</script>');
@@ -414,7 +414,7 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
           })
         );
         expect(collectiveHtml).toContain('ZBIORCZE SPRAWOZDANIE');
-        expect(collectiveHtml).toContain('Szkoła Podstawowa nr 1 w Łodzi');
+        expect(collectiveHtml).toContain('Szkoła Podstawowa nr 1 w\u00A0Łodzi');
         expect(collectiveHtml).not.toContain('<script>alert(1)</script>');
       }
     }
@@ -1045,10 +1045,10 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
     expect(html).toContain('2025/2026');
     expect(html).toContain('klasyfikacyjnego');
     expect(html).toContain('SP nr 5, ul. Lipowa 12, Kraków');
-    expect(html).toContain('1. Data i miejsce zebrania:');
+    expect(html).toContain('1. Data i\u00A0miejsce zebrania:');
     expect(html).toContain('2. Przewodniczący zebrania:');
     expect(html).toContain('3. Protokolant:');
-    expect(html).toContain('4. Obecność i kworum:');
+    expect(html).toContain('4. Obecność i\u00A0kworum:');
     expect(html).toContain('kworum osiągnięto');
     expect(html).toContain('5. Porządek obrad:');
     expect(html).toContain('6. Przebieg obrad:');
@@ -1122,25 +1122,25 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
     doc.futureConclusions = 'Kontynuować dostosowanie wymagań edukacyjnych.';
 
     const html = renderToStaticMarkup(React.createElement(PrintDocumentRenderer, { doc }));
-    expect(html).toContain('OPINIA O FUNKCJONOWANIU UCZNIA W SZKOLE');
-    expect(html).toContain('(miejscowość i data sporządzenia / wydania)');
+    expect(html).toContain('OPINIA O\u00A0FUNKCJONOWANIU UCZNIA W\u00A0SZKOLE');
+    expect(html).toContain('(miejscowość i\u00A0data sporządzenia / wydania)');
     expect(html).toContain('(pieczęć szkoły / placówki)');
     expect(html).toContain('Otrzymał/a (kopię):');
     expect(html).toContain('(podpis rodzica/opiekuna prawnego lub pełnoletniego ucznia, data)');
     expect(html).toContain('1. Dane ucznia:');
     expect(html).toContain('2. Podstawa opracowania opinii:');
     expect(html).toContain('Dołączono aktualną WOPFU');
-    expect(html).toContain('3. Funkcjonowanie ucznia w obszarach aktywności i uczestnictwa');
-    expect(html).toContain('a) Uczenie się i stosowanie wiedzy:');
-    expect(html).toContain('b) Ogólne zadania i obowiązki');
+    expect(html).toContain('3. Funkcjonowanie ucznia w\u00A0obszarach aktywności i\u00A0uczestnictwa');
+    expect(html).toContain('a) Uczenie się i\u00A0stosowanie wiedzy:');
+    expect(html).toContain('b) Ogólne zadania i\u00A0obowiązki');
     expect(html).toContain('c) Porozumiewanie się');
-    expect(html).toContain('d) Motoryka i mobilność');
-    expect(html).toContain('e) Dbanie o siebie i samodzielność');
+    expect(html).toContain('d) Motoryka i\u00A0mobilność');
+    expect(html).toContain('e) Dbanie o\u00A0siebie i\u00A0samodzielność');
     expect(html).toContain('f) Życie domowe');
-    expect(html).toContain('Brak danych potwierdzonych w szkole');
-    expect(html).toContain('g) Relacje i funkcjonowanie w społeczności szkolnej i lokalnej');
-    expect(html).toContain('4. Działania podjęte przez nauczycieli i specjalistów oraz udzielone wsparcie:');
-    expect(html).toContain('5. Wnioski dotyczące dalszej pracy z uczniem w szkole:');
+    expect(html).toContain('Brak danych potwierdzonych w\u00A0szkole');
+    expect(html).toContain('g) Relacje i\u00A0funkcjonowanie w\u00A0społeczności szkolnej i\u00A0lokalnej');
+    expect(html).toContain('4. Działania podjęte przez nauczycieli i\u00A0specjalistów oraz udzielone wsparcie:');
+    expect(html).toContain('5. Wnioski dotyczące dalszej pracy z\u00A0uczniem w\u00A0szkole:');
     expect(html).toContain('(podpis wychowawcy / nauczyciela / specjalisty)');
     expect(html).toContain('(podpis dyrektora szkoły)');
     expect(html).not.toContain('<script>');
@@ -1661,6 +1661,72 @@ describe('Group E: Regresja funkcjonalna, pobieranie i wydruki A4', () => {
       expect(sheetHtml).toContain('Brak dodatkowych uwag dyrektora.');
       expect(sheetHtml).toContain('text-slate-600 italic');
       expect(sheetHtml).not.toContain('text-slate-400');
+    }
+  });
+
+  it('A4-PAGINATION: wszystkie 8 typów dokumentów i karta Nadzoru dyrektora renderują arkusz .a4-page z wyśrodkowaną stopką str. 1 z 1 (osobno na dokument)', () => {
+    const profile = createDefaultProfile();
+    profile.schoolYear = '2026/2027';
+    profile.defaultSemester = 'I';
+
+    const docTypes = [
+      'efekty_nauczania',
+      'zbiorcze_efekty',
+      'karta_informacyjna',
+      'podsumowanie_specjalisty',
+      'uzasadnienie_nieklasyfikowania',
+      'uzasadnienie_ndst',
+      'protokol_rady_pedagogicznej',
+      'opinia_funkcjonowania_ucznia',
+    ] as const;
+
+    const docs = docTypes.map((type) => createDocumentByType(type, profile));
+
+    for (const doc of docs) {
+      const html = renderToStaticMarkup(
+        React.createElement(PrintDocumentRenderer, { doc, isLast: true })
+      );
+      expect(html).toContain('a4-document');
+      expect(html).toContain('a4-page');
+      expect(html).toContain('a4-page-footer');
+      expect(html).toContain('str. 1 z\u00A01');
+      // Brak zduplikowanej zawartości z kontenera pomiarowego w SSR
+      expect(html.match(/a4-page-footer/g)).toHaveLength(1);
+    }
+
+    // Komplet dwóch dokumentów restartuje numerację od str. 1 dla każdego dokumentu
+    const batchHtml = renderToStaticMarkup(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(PrintDocumentRenderer, { doc: docs[0]!, isLast: false }),
+        React.createElement(PrintDocumentRenderer, { doc: docs[1]!, isLast: true })
+      )
+    );
+    expect(batchHtml.match(/str\. 1 z\u00A01/g)).toHaveLength(2);
+    expect(batchHtml).toContain('a4-document-last');
+
+    // Nadzór dyrektora również posiada stopkę str. 1 z\u00A01
+    const efekty = docs[0]!;
+    if (efekty.type === 'efekty_nauczania') {
+      efekty.subject = 'Fizyka';
+      efekty.className = '8A';
+      const pkg = buildSupervisionPackagePayload(profile, [efekty], {
+        schoolYearFilter: '2026/2027',
+        semesterFilter: 'I',
+      });
+      const parsedPkg = validateAndParseSupervisionPackageJson(JSON.stringify(pkg));
+      if (parsedPkg.ok) {
+        const collective = aggregateClassCollectiveReports([parsedPkg.pkg], {}, {
+          schoolYear: '2026/2027',
+          semester: 'I',
+        });
+        const supervisionHtml = renderToStaticMarkup(
+          React.createElement(ClassCollectivePrintSheet, { report: collective[0]!, isLast: true })
+        );
+        expect(supervisionHtml).toContain('a4-page-footer');
+        expect(supervisionHtml).toContain('str. 1 z\u00A01');
+      }
     }
   });
 });

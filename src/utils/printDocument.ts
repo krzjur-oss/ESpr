@@ -37,17 +37,27 @@ export function triggerWindowPrint(
 
   window.addEventListener('afterprint', cleanup, { once: true });
 
-  window.requestAnimationFrame(() => {
+  const schedulePrint = () => {
     window.requestAnimationFrame(() => {
-      window.print();
-      // Register focus listener after print dialog opens/returns
-      window.setTimeout(() => {
-        window.addEventListener('focus', handleWindowFocus, { once: true });
-      }, 200);
-      // Restore title quickly even if afterprint is suppressed in an embedded frame
-      window.setTimeout(restoreTitle, 3000);
-      // Ultimate safety cleanup
-      window.setTimeout(cleanup, 60000);
+      window.requestAnimationFrame(() => {
+        window.print();
+        // Register focus listener after print dialog opens/returns
+        window.setTimeout(() => {
+          window.addEventListener('focus', handleWindowFocus, { once: true });
+        }, 200);
+        // Restore title quickly even if afterprint is suppressed in an embedded frame
+        window.setTimeout(restoreTitle, 3000);
+        // Ultimate safety cleanup
+        window.setTimeout(cleanup, 60000);
+      });
     });
-  });
+  };
+
+  if (typeof document !== 'undefined' && document.fonts && 'ready' in document.fonts) {
+    void Promise.resolve(document.fonts.ready)
+      .catch(() => undefined)
+      .then(schedulePrint);
+  } else {
+    schedulePrint();
+  }
 }

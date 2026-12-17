@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -20,8 +20,10 @@ import {
 import { ClassCollectiveReport, resolvePackageTeacherName } from '../utils/supervision';
 import { formatPercentLabel } from '../utils/documentFactory';
 import { PdfExportProgress } from '../utils/pdfExport';
+import { bindPolishOrphans } from '../utils/polishTypography';
 import { PdfProgressBar } from './PdfProgressBar';
 import { ClassCollectivePrintSheet } from './print/ClassCollectivePrintSheet';
+import { ScaledA4PreviewStack } from './print/ScaledA4PreviewStack';
 
 export interface SupervisionImportFeedback {
   type: 'success' | 'info' | 'error';
@@ -95,6 +97,11 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
   const [previewScope, setPreviewScope] = useState<'active' | 'batch'>('active');
   const [previewZoom, setPreviewZoom] = useState<number>(0.72);
   const [isDragging, setIsDragging] = useState(false);
+  const [sheetPageCounts, setSheetPageCounts] = useState<Record<string, number>>({});
+
+  const handleSheetPageCountChange = useCallback((docId: string, count: number) => {
+    setSheetPageCounts((prev) => (prev[docId] === count ? prev : { ...prev, [docId]: count }));
+  }, []);
 
   const selectedSet = useMemo(() => new Set(selectedPrintClasses), [selectedPrintClasses]);
 
@@ -121,6 +128,15 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
     if (previewScope === 'batch') return batchReports;
     return activeReport ? [activeReport] : [];
   }, [previewScope, batchReports, activeReport]);
+
+  const totalPreviewPages = useMemo(
+    () =>
+      previewReports.reduce((sum, rep) => {
+        const docId = `supervision-${rep.className || 'klasa'}-${rep.schoolYear || 'all'}-${rep.semesterFilter}`;
+        return sum + (sheetPageCounts[docId] ?? 1);
+      }, 0),
+    [previewReports, sheetPageCounts]
+  );
 
   const activeIndividualPaths = useMemo(
     () =>
@@ -201,16 +217,18 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
         : `Generuj jeden PDF (${reports.length} ${formatClassesNoun(reports.length)})`;
 
   return (
-    <div className="flex-1 flex flex-col max-w-[1440px] w-full mx-auto bg-white border-x border-slate-200/80">
+    <div className="flex-1 flex flex-col max-w-[1440px] w-full mx-auto bg-white border-x border-slate-200/80 min-w-0">
       {/* Top Supervision Toolbar + Dropzone Header */}
       <div className="border-b border-slate-200 bg-white px-4 md:px-6 py-4 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              Nadzór dyrektora — automatyczne sprawozdania zbiorcze klas
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 [overflow-wrap:anywhere]">
+              {bindPolishOrphans('Nadzór dyrektora — automatyczne sprawozdania zbiorcze klas')}
             </h1>
-            <p className="mt-0.5 text-xs md:text-sm text-slate-600">
-              Importuj podpisane paczki sprawozdań nauczycieli. Każda nowa paczka automatycznie zasila lub aktualizuje zestawienie zbiorcze dla każdej klasy.
+            <p className="mt-0.5 text-xs md:text-sm text-slate-600 [overflow-wrap:anywhere]">
+              {bindPolishOrphans(
+                'Importuj podpisane paczki sprawozdań nauczycieli. Każda nowa paczka automatycznie zasila lub aktualizuje zestawienie zbiorcze dla każdej klasy.'
+              )}
             </p>
           </div>
 
@@ -281,10 +299,12 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
               : 'border-slate-300 bg-slate-50/60 hover:border-slate-400'
           }`}
         >
-          <div className="flex items-center gap-3 text-xs text-slate-700">
+          <div className="flex items-center gap-3 text-xs text-slate-700 min-w-0">
             <Upload className="w-4 h-4 text-blue-900 shrink-0" />
-            <span>
-              Przeciągnij tutaj jeden lub wiele plików JSON od nauczycieli albo kliknij przycisk po prawej. Ponowne wczytanie paczki od tego samego nauczyciela uruchomi porównanie zmian.
+            <span className="[overflow-wrap:anywhere]">
+              {bindPolishOrphans(
+                'Przeciągnij tutaj jeden lub wiele plików JSON od nauczycieli albo kliknij przycisk po prawej. Ponowne wczytanie paczki od tego samego nauczyciela uruchomi porównanie zmian.'
+              )}
             </span>
           </div>
           <div className="shrink-0">
@@ -323,7 +343,9 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
             ) : (
               <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             )}
-            <span>{importFeedback.message}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {bindPolishOrphans(importFeedback.message)}
+            </span>
           </div>
         )}
       </div>
@@ -612,11 +634,11 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
               </div>
 
               {workspaceMode === 'preview' ? (
-                <div className="flex-1 overflow-auto bg-slate-100/90 p-4 md:p-6 custom-scrollbar">
+                <div className="flex-1 overflow-auto bg-slate-100/90 px-4 py-5 md:px-6 md:py-6 custom-scrollbar min-w-0">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-medium text-slate-600">
-                        Podgląd wydruku A4:
+                      <span className="text-xs font-medium text-slate-600 tabular-nums">
+                        Podgląd wydruku A4 ({totalPreviewPages} str. A4):
                       </span>
                       <div className="inline-flex items-center rounded-md border border-slate-300 bg-white p-0.5 text-xs">
                         <button
@@ -662,26 +684,19 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                       ))}
                     </div>
                   </div>
-                  <div className="flex flex-col items-center">
-                    <div
-                      style={{
-                        transform: `scale(${previewZoom})`,
-                        transformOrigin: 'top center',
-                        width: '210mm',
-                      }}
-                    >
-                      {previewReports.map((rep, index) => (
-                        <ClassCollectivePrintSheet
-                          key={`${rep.notesKey}:${index}`}
-                          report={rep}
-                          isLast={index === previewReports.length - 1}
-                        />
-                      ))}
-                    </div>
-                  </div>
+                  <ScaledA4PreviewStack zoom={previewZoom}>
+                    {previewReports.map((rep, index) => (
+                      <ClassCollectivePrintSheet
+                        key={`${rep.notesKey}:${index}`}
+                        report={rep}
+                        isLast={index === previewReports.length - 1}
+                        onPageCountChange={handleSheetPageCountChange}
+                      />
+                    ))}
+                  </ScaledA4PreviewStack>
                 </div>
               ) : (
-                <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto px-4 py-5 md:px-6 md:py-6 space-y-6 custom-scrollbar min-w-0">
                   {/* KPI Strip */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                     <div className="rounded-xl border border-slate-200 bg-white p-3.5">
@@ -723,15 +738,19 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                   </div>
 
                   {/* Section 1: Subjects Table */}
-                  <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                  <section className="rounded-xl border border-slate-200 bg-white overflow-hidden min-w-0">
                     <div className="border-b border-slate-200 px-5 py-3.5">
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        1. Efekty nauczania z przedmiotów w klasie {activeReport.className}
+                      <h3 className="text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                        {bindPolishOrphans(
+                          `1. Efekty nauczania z przedmiotów w klasie ${activeReport.className}`
+                        )}
                       </h3>
                     </div>
                     {activeReport.subjectRows.length === 0 ? (
-                      <div className="p-5 text-xs text-slate-500">
-                        Brak zaimportowanych kart efektów nauczania dla tej klasy.
+                      <div className="p-5 text-xs text-slate-500 [overflow-wrap:anywhere]">
+                        {bindPolishOrphans(
+                          'Brak zaimportowanych kart efektów nauczania dla tej klasy.'
+                        )}
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
@@ -740,7 +759,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                             <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold text-slate-600">
                               <th className="px-4 py-2.5">Przedmiot</th>
                               <th className="px-4 py-2.5">Nauczyciel</th>
-                              <th className="px-4 py-2.5">Program i podręcznik</th>
+                              <th className="px-4 py-2.5">{bindPolishOrphans('Program i podręcznik')}</th>
                               <th className="px-4 py-2.5">Realizacja podstawy</th>
                               <th className="px-3 py-2.5 text-center">Ndst</th>
                               <th className="px-3 py-2.5 text-center">Cel</th>
@@ -749,20 +768,24 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                           <tbody className="divide-y divide-slate-100">
                             {activeReport.subjectRows.map((row) => (
                               <tr key={row.docId} className="align-top hover:bg-slate-50/50">
-                                <td className="px-4 py-3 font-semibold text-slate-900">
-                                  {row.subject}
+                                <td className="px-4 py-3 font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                                  {bindPolishOrphans(row.subject)}
                                   <div className="text-[11px] font-normal text-slate-500">
                                     Semestr {row.semester}
                                   </div>
                                 </td>
-                                <td className="px-4 py-3 text-slate-800">{row.teacherName}</td>
-                                <td className="px-4 py-3 text-slate-700 space-y-0.5">
+                                <td className="px-4 py-3 text-slate-800 [overflow-wrap:anywhere]">
+                                  {row.teacherName}
+                                </td>
+                                <td className="px-4 py-3 text-slate-700 space-y-0.5 [overflow-wrap:anywhere]">
                                   {row.programNumber && (
                                     <div className="font-mono-tabular text-[11px]">
                                       Prog.: {row.programNumber}
                                     </div>
                                   )}
-                                  {row.textbookTitle && <div>{row.textbookTitle}</div>}
+                                  {row.textbookTitle && (
+                                    <div>{bindPolishOrphans(row.textbookTitle)}</div>
+                                  )}
                                   {row.textbookNumber && (
                                     <div className="font-mono-tabular text-[11px] text-slate-500">
                                       Nr dop.: {row.textbookNumber}
@@ -773,7 +796,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                                     !row.textbookNumber &&
                                     '—'}
                                 </td>
-                                <td className="px-4 py-3">
+                                <td className="px-4 py-3 [overflow-wrap:anywhere]">
                                   <span
                                     className={`font-semibold ${
                                       row.curriculumStatus === 'opoznienie'
@@ -781,16 +804,16 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                                         : 'text-slate-900'
                                     }`}
                                   >
-                                    {CURRICULUM_STATUS_LABELS[row.curriculumStatus]}
+                                    {bindPolishOrphans(CURRICULUM_STATUS_LABELS[row.curriculumStatus])}
                                   </span>
                                   {row.curriculumStatus !== 'na_biezaco' && row.curriculumScope && (
                                     <p className="text-[11px] text-slate-600 mt-0.5">
-                                      Zakres: {row.curriculumScope}
+                                      Zakres: {bindPolishOrphans(row.curriculumScope)}
                                     </p>
                                   )}
                                   {row.curriculumNotes && (
                                     <p className="text-[11px] text-slate-500 mt-0.5">
-                                      {row.curriculumNotes}
+                                      {bindPolishOrphans(row.curriculumNotes)}
                                     </p>
                                   )}
                                 </td>
@@ -809,20 +832,24 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                   </section>
 
                   {/* Section 2: NKL & NDST */}
-                  <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                  <section className="rounded-xl border border-slate-200 bg-white overflow-hidden min-w-0">
                     <div className="border-b border-slate-200 px-5 py-3.5">
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        2. Powiązane uzasadnienia NKL i NDST ({activeReport.totals.nklCount + activeReport.totals.ndstCount})
+                      <h3 className="text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                        {bindPolishOrphans(
+                          `2. Powiązane uzasadnienia NKL i NDST (${activeReport.totals.nklCount + activeReport.totals.ndstCount})`
+                        )}
                       </h3>
                     </div>
                     {activeReport.nklEntries.length === 0 && activeReport.ndstEntries.length === 0 ? (
-                      <div className="p-5 text-xs text-slate-500">
-                        Brak zaimportowanych uzasadnień nieklasyfikowania lub ocen niedostatecznych dla tej klasy.
+                      <div className="p-5 text-xs text-slate-500 [overflow-wrap:anywhere]">
+                        {bindPolishOrphans(
+                          'Brak zaimportowanych uzasadnień nieklasyfikowania lub ocen niedostatecznych dla tej klasy.'
+                        )}
                       </div>
                     ) : (
                       <div className="divide-y divide-slate-100">
                         {activeReport.nklEntries.map((entry) => (
-                          <div key={entry.docId} className="px-5 py-3.5 text-xs space-y-1">
+                          <div key={entry.docId} className="px-5 py-3.5 text-xs space-y-1 [overflow-wrap:anywhere]">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-semibold text-slate-900">
                                 NKL · {entry.studentName} · {entry.subject}
@@ -837,12 +864,14 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                               {entry.classificationPeriod === 'roczne' ? 'Roczne' : 'Śródroczne'}
                             </p>
                             {entry.additionalJustification && (
-                              <p className="text-slate-700">{entry.additionalJustification}</p>
+                              <p className="text-slate-700">
+                                {bindPolishOrphans(entry.additionalJustification)}
+                              </p>
                             )}
                           </div>
                         ))}
                         {activeReport.ndstEntries.map((entry) => (
-                          <div key={entry.docId} className="px-5 py-3.5 text-xs space-y-1">
+                          <div key={entry.docId} className="px-5 py-3.5 text-xs space-y-1 [overflow-wrap:anywhere]">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-semibold text-slate-900">
                                 NDST · {entry.studentName} · {entry.subject}
@@ -857,7 +886,9 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                               {entry.classificationPeriod === 'roczne' ? 'Roczne' : 'Śródroczne'}
                             </p>
                             {entry.curriculumGaps && (
-                              <p className="text-slate-700">Braki: {entry.curriculumGaps}</p>
+                              <p className="text-slate-700">
+                                Braki: {bindPolishOrphans(entry.curriculumGaps)}
+                              </p>
                             )}
                           </div>
                         ))}
@@ -867,13 +898,15 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
 
                   {/* Section 3: Homeroom & Class Conclusions */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 min-w-0 [overflow-wrap:anywhere]">
                       <h3 className="text-sm font-semibold text-slate-900">
                         3. Karta informacyjna wychowawcy klasy
                       </h3>
                       {activeReport.homeroomEntries.length === 0 ? (
                         <p className="text-xs text-slate-500">
-                          Brak zaimportowanej karty informacyjnej z wychowawstwem klasy {activeReport.className}.
+                          {bindPolishOrphans(
+                            `Brak zaimportowanej karty informacyjnej z wychowawstwem klasy ${activeReport.className}.`
+                          )}
                         </p>
                       ) : (
                         <div className="space-y-3 text-xs text-slate-700">
@@ -885,13 +918,13 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                               {h.studentAchievements && (
                                 <p>
                                   <strong className="text-slate-800">Osiągnięcia:</strong>{' '}
-                                  {h.studentAchievements}
+                                  {bindPolishOrphans(h.studentAchievements)}
                                 </p>
                               )}
                               {h.tripsOrganization && (
                                 <p>
                                   <strong className="text-slate-800">Wycieczki:</strong>{' '}
-                                  {h.tripsOrganization}
+                                  {bindPolishOrphans(h.tripsOrganization)}
                                 </p>
                               )}
                               {h.didacticBaseEnrichment && (
@@ -899,13 +932,13 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                                   <strong className="text-slate-800">
                                     Wzbogacenie bazy dydaktycznej:
                                   </strong>{' '}
-                                  {h.didacticBaseEnrichment}
+                                  {bindPolishOrphans(h.didacticBaseEnrichment)}
                                 </p>
                               )}
                               {h.statutoryActivities && (
                                 <p>
                                   <strong className="text-slate-800">Działania statutowe:</strong>{' '}
-                                  {h.statutoryActivities}
+                                  {bindPolishOrphans(h.statutoryActivities)}
                                 </p>
                               )}
                               {h.directorTasksSummary.length > 0 && (
@@ -913,13 +946,13 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                                   <strong className="text-slate-800">
                                     Zadania zlecone przez dyrektora:
                                   </strong>{' '}
-                                  {h.directorTasksSummary.join('; ')}
+                                  {bindPolishOrphans(h.directorTasksSummary.join('; '))}
                                 </p>
                               )}
                               {h.teacherInitiativeSummary.length > 0 && (
                                 <p>
                                   <strong className="text-slate-800">Inicjatywy własne:</strong>{' '}
-                                  {h.teacherInitiativeSummary.join('; ')}
+                                  {bindPolishOrphans(h.teacherInitiativeSummary.join('; '))}
                                 </p>
                               )}
                             </div>
@@ -941,7 +974,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                                 {activeIndividualPaths.map((item) => (
                                   <li key={item.key}>
                                     <span className="font-medium text-slate-900">{item.label}:</span>{' '}
-                                    {item.text}
+                                    {bindPolishOrphans(item.text)}
                                   </li>
                                 ))}
                               </ul>
@@ -950,13 +983,13 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                           {activeCompetitions.length > 0 && (
                             <div>
                               <p className="font-semibold text-slate-800">
-                                Udział w konkursach i sukcesy:
+                                {bindPolishOrphans('Udział w konkursach i sukcesy:')}
                               </p>
                               <ul className="mt-1 list-disc pl-4 space-y-0.5">
                                 {activeCompetitions.map((item) => (
                                   <li key={item.key}>
                                     <span className="font-medium text-slate-900">{item.label}:</span>{' '}
-                                    {item.text}
+                                    {bindPolishOrphans(item.text)}
                                   </li>
                                 ))}
                               </ul>
@@ -965,13 +998,13 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                           {activeTrips.length > 0 && (
                             <div>
                               <p className="font-semibold text-slate-800">
-                                Wyjazdy edukacyjne z przedmiotów:
+                                {bindPolishOrphans('Wyjazdy edukacyjne z przedmiotów:')}
                               </p>
                               <ul className="mt-1 list-disc pl-4 space-y-0.5">
                                 {activeTrips.map((item) => (
                                   <li key={item.key}>
                                     <span className="font-medium text-slate-900">{item.label}:</span>{' '}
-                                    {item.text}
+                                    {bindPolishOrphans(item.text)}
                                   </li>
                                 ))}
                               </ul>
@@ -986,7 +1019,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                                 {activePreventivePrograms.map((item) => (
                                   <li key={item.key}>
                                     <span className="font-medium text-slate-900">{item.label}:</span>{' '}
-                                    {item.text}
+                                    {bindPolishOrphans(item.text)}
                                   </li>
                                 ))}
                               </ul>
@@ -996,24 +1029,26 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                       )}
                     </section>
 
-                    <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 min-w-0 [overflow-wrap:anywhere]">
                       <h3 className="text-sm font-semibold text-slate-900">
                         4. Wnioski nauczycieli do dalszej pracy
                       </h3>
                       {activeReport.subjectRows.filter((r) => r.futureConclusions).length === 0 ? (
                         <p className="text-xs text-slate-500">
-                          Brak wpisanych wniosków do dalszej pracy w kartach tej klasy.
+                          {bindPolishOrphans(
+                            'Brak wpisanych wniosków do dalszej pracy w kartach tej klasy.'
+                          )}
                         </p>
                       ) : (
                         <ul className="space-y-2 text-xs text-slate-700">
                           {activeReport.subjectRows
                             .filter((r) => r.futureConclusions)
                             .map((r) => (
-                              <li key={r.docId} className="rounded-lg bg-slate-50 p-2.5">
+                              <li key={r.docId} className="rounded-lg bg-slate-50 p-2.5 [overflow-wrap:anywhere]">
                                 <span className="font-semibold text-slate-900">
                                   {r.subject} ({r.teacherName}, Sem. {r.semester}):
                                 </span>{' '}
-                                {r.futureConclusions}
+                                {bindPolishOrphans(r.futureConclusions)}
                               </li>
                             ))}
                         </ul>
@@ -1022,15 +1057,19 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
                   </div>
 
                   {/* Section 4: Editable Director Notes */}
-                  <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-2.5">
+                  <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-2.5 min-w-0">
                     <label
                       htmlFor="director-class-notes"
-                      className="block text-sm font-semibold text-slate-900"
+                      className="block text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]"
                     >
-                      Uwagi i zalecenia pokontrolne dyrektora dla klasy {activeReport.className}
+                      {bindPolishOrphans(
+                        `Uwagi i zalecenia pokontrolne dyrektora dla klasy ${activeReport.className}`
+                      )}
                     </label>
-                    <p className="text-xs text-slate-500">
-                      Zapisywane automatycznie w przeglądarce i dołączane do wydruku A4 sprawozdania zbiorczego tej klasy.
+                    <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
+                      {bindPolishOrphans(
+                        'Zapisywane automatycznie w przeglądarce i dołączane do wydruku A4 sprawozdania zbiorczego tej klasy.'
+                      )}
                     </p>
                     <textarea
                       id="director-class-notes"

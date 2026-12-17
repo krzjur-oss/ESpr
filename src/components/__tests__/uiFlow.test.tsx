@@ -1196,7 +1196,7 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
   it('U-11: formularze z danymi uczniów wyświetlają niedrukowaną podpowiedź minimalizacji danych', () => {
     const profile = createDefaultProfile();
     const hintRegex =
-      /Wpisuj tylko dane niezbędne do sporządzenia dokumentu\. Unikaj zbędnych danych identyfikujących ucznia oraz danych o zdrowiu, jeśli nie są konieczne \(zob\. Regulamin § 5\.3\)\./i;
+      /Wpisuj tylko dane niezbędne do sporządzenia dokumentu\. Unikaj zbędnych danych identyfikujących ucznia oraz danych o[\s\u00A0]+zdrowiu, jeśli nie są konieczne \(zob\. Regulamin § 5\.3\)\./i;
 
     const opinia = createDocumentByType('opinia_funkcjonowania_ucznia', profile);
     const ndst = createDocumentByType('uzasadnienie_ndst', profile);
@@ -1249,6 +1249,28 @@ describe('UI flows: ConfirmModal & BackupJsonView', () => {
       expect(container.textContent).not.toMatch(hintRegex);
       unmount();
     }
+  });
+
+  it('Podgląd A4 renderuje stopkę „str. 1 z 1” na karcie i nie duplikuje treści w DOM po pomiarze', () => {
+    const profile = createDefaultProfile();
+    profile.fullName = 'Anna Kowalska';
+    const doc = createDocumentByType('efekty_nauczania', profile);
+    if (doc.type === 'efekty_nauczania') {
+      doc.subject = 'Matematyka';
+      doc.className = '5B';
+    }
+
+    const onPageCountChange = vi.fn();
+    const { container } = render(
+      <PrintDocumentRenderer doc={doc} isLast={true} onPageCountChange={onPageCountChange} />
+    );
+
+    const pages = container.querySelectorAll('.a4-page');
+    expect(pages.length).toBe(1);
+    expect(container.querySelector('.a4-page-footer')?.textContent?.trim()).toBe('str. 1 z\u00A01');
+    // Po cyklu pomiaru nie pozostają ukryte duplikaty treści
+    expect(screen.getAllByText('Karta sprawozdania z efektów nauczania')).toHaveLength(1);
+    expect(onPageCountChange).toHaveBeenCalledWith(doc.id, 1);
   });
 });
 
