@@ -30,7 +30,7 @@ export const InstructionPrintSheet: React.FC<InstructionPrintSheetProps> = React
           render: () => (
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-3 text-[10px] text-slate-600 mb-1">
-                <span>E-Sprawozdania — Kreator Sprawozdań Szkolnych</span>
+                <span className="min-w-0">E-Sprawozdania — Kreator Sprawozdań Szkolnych</span>
                 <span className="font-mono-tabular shrink-0">
                   Wersja v{APP_VERSION} ({APP_RELEASE_DATE}) · Rola: {guide.tabLabel}
                 </span>
@@ -81,14 +81,15 @@ export const InstructionPrintSheet: React.FC<InstructionPrintSheetProps> = React
             : 'mb-2.5 border-b border-slate-200 pb-2.5',
           render: () => (
             <div className="space-y-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+              <div className="space-y-0.5 min-w-0">
                 <h5 className="text-[11px] font-bold text-slate-950">
                   <span className="font-mono-tabular text-blue-900 mr-1.5">{step.number}.</span>
                   {step.title}
                 </h5>
-                <span className="text-[9.5px] font-medium text-slate-600">
+                <p className="text-[9.5px] font-medium text-slate-600">
+                  <span className="text-slate-500">Gdzie w programie: </span>
                   {step.location}
-                </span>
+                </p>
               </div>
               <ul className="list-disc pl-4 space-y-0.5 text-[10.2px] leading-[1.46] text-slate-800">
                 {step.details.map((detail, detailIdx) => (
@@ -126,7 +127,7 @@ export const InstructionPrintSheet: React.FC<InstructionPrintSheetProps> = React
           kind: 'table',
           key: 'handoff-table',
           wrapperClassName: 'mb-3.5',
-          tableClassName: 'w-full border border-slate-300 text-[9.6px] leading-[1.4]',
+          tableClassName: 'w-full table-fixed border border-slate-300 text-[9.6px] leading-[1.4]',
           thead: (
             <thead>
               <tr className="bg-slate-100 border-b border-slate-300 text-left text-slate-800">
@@ -170,7 +171,7 @@ export const InstructionPrintSheet: React.FC<InstructionPrintSheetProps> = React
           kind: 'table',
           key: 'pdf-print-table',
           wrapperClassName: 'mb-3.5',
-          tableClassName: 'w-full border border-slate-300 text-[9.6px] leading-[1.4]',
+          tableClassName: 'w-full table-fixed border border-slate-300 text-[9.6px] leading-[1.4]',
           thead: (
             <thead>
               <tr className="bg-slate-100 border-b border-slate-300 text-left text-slate-800">

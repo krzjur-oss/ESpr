@@ -84,7 +84,7 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
             <h2 className="text-base font-semibold text-slate-900">
               {bindPolishOrphans('Centrum instrukcji obsługi programu')}
             </h2>
-            <p className="mt-1 text-xs text-slate-600 leading-relaxed [overflow-wrap:anywhere]">
+            <p className="mt-1 text-xs text-slate-600 leading-relaxed break-words">
               {bindPolishOrphans(
                 'Wybierz swoją rolę w szkole, aby zobaczyć kompletny obieg pracy krok po kroku albo wydrukuj lub zapisz jako PDF instrukcję dla rady pedagogicznej.'
               )}
@@ -120,11 +120,11 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
         </div>
 
         {/* Role switcher + Print/PDF toolbar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-3 border-t border-slate-100">
           <div
             role="tablist"
             aria-label="Wybór roli w instrukcji obsługi"
-            className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 w-fit"
+            className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 w-fit max-w-full"
           >
             {ROLE_BUTTONS.map(({ id, label, Icon }) => {
               const isSelected = activeRole === id;
@@ -268,22 +268,22 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
         <div role="tabpanel" aria-label={guide.documentTitle} className="space-y-6">
           {/* Role Intro */}
           <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
-            <h3 className="text-lg font-bold tracking-tight text-slate-950 [overflow-wrap:anywhere]">
+            <h3 className="text-lg font-bold tracking-tight text-slate-950 break-words">
               {bindPolishOrphans(guide.documentTitle)}
             </h3>
-            <p className="text-sm text-slate-700 leading-relaxed [overflow-wrap:anywhere]">
+            <p className="text-sm text-slate-700 leading-relaxed break-words">
               {bindPolishOrphans(guide.subtitle)}
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-xs">
-              <div>
+              <div className="min-w-0">
                 <p className="font-semibold text-slate-900 mb-1">Dla kogo przeznaczona</p>
-                <p className="text-slate-600 leading-relaxed [overflow-wrap:anywhere]">
+                <p className="text-slate-600 leading-relaxed break-words">
                   {bindPolishOrphans(guide.audience)}
                 </p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="font-semibold text-slate-900 mb-1">Ogólny schemat działania</p>
-                <p className="text-slate-600 leading-relaxed [overflow-wrap:anywhere]">
+                <p className="text-slate-600 leading-relaxed break-words">
                   {bindPolishOrphans(guide.overview)}
                 </p>
               </div>
@@ -298,22 +298,23 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
 
             <ol className="divide-y divide-slate-200">
               {guide.steps.map((step) => (
-                <li key={step.number} className="py-5 first:pt-4 last:pb-1 space-y-2.5">
-                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1.5">
-                    <h4 className="text-sm font-semibold text-slate-950 [overflow-wrap:anywhere]">
+                <li key={step.number} className="py-5 first:pt-4 last:pb-1 space-y-2.5 min-w-0">
+                  <div className="space-y-1 min-w-0">
+                    <h4 className="text-sm font-semibold text-slate-950 break-words">
                       <span className="font-mono-tabular font-bold text-blue-900 mr-2">
                         {step.number}.
                       </span>
                       {bindPolishOrphans(step.title)}
                     </h4>
-                    <span className="text-xs font-medium text-slate-500 shrink-0">
+                    <p className="text-xs font-medium text-slate-500 break-words">
+                      <span className="text-slate-400">{bindPolishOrphans('Gdzie w programie:')} </span>
                       {bindPolishOrphans(step.location)}
-                    </span>
+                    </p>
                   </div>
 
                   <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-700 leading-relaxed">
                     {step.details.map((detail, dIdx) => (
-                      <li key={dIdx} className="[overflow-wrap:anywhere]">
+                      <li key={dIdx} className="break-words">
                         {bindPolishOrphans(detail)}
                       </li>
                     ))}
@@ -322,7 +323,7 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
                   {step.tip && (
                     <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
                       <Info className="w-4 h-4 text-blue-900 shrink-0 mt-0.5" />
-                      <span className="[overflow-wrap:anywhere]">
+                      <span className="min-w-0 break-words">
                         <strong className="text-slate-900">Wskazówka: </strong>
                         {bindPolishOrphans(step.tip)}
                       </span>
@@ -332,7 +333,7 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
                   {step.warning && (
                     <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950">
                       <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                      <span className="[overflow-wrap:anywhere]">
+                      <span className="min-w-0 break-words">
                         <strong className="text-amber-950">Uwaga: </strong>
                         {bindPolishOrphans(step.warning)}
                       </span>
@@ -349,7 +350,7 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
               <h3 className="text-base font-semibold text-slate-900">
                 {bindPolishOrphans('Mapa obiegu paczek .json między rolami w szkole')}
               </h3>
-              <p className="mt-0.5 text-xs text-slate-600 [overflow-wrap:anywhere]">
+              <p className="mt-0.5 text-xs text-slate-600 break-words">
                 {bindPolishOrphans(
                   'Każda paczka przekazywana między nauczycielem, koordynatorem i dyrektorem ma swoje dedykowane miejsce importu — nie mieszaj ich z pełną kopią w „Kopia JSON”.'
                 )}
@@ -357,7 +358,7 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full min-w-[680px] table-fixed text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-slate-700">
                     <th className="px-3.5 py-2.5 font-semibold w-[20%]">Etap obiegu</th>
@@ -369,16 +370,16 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
                 <tbody className="divide-y divide-slate-200">
                   {ROLE_HANDOFF_MATRIX.map((row, idx) => (
                     <tr key={idx} className="align-top">
-                      <td className="px-3.5 py-2.5 font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                      <td className="px-3.5 py-2.5 font-semibold text-slate-900 break-words">
                         {bindPolishOrphans(row.stage)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed [overflow-wrap:anywhere]">
+                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed break-words">
                         {bindPolishOrphans(row.senderAction)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed [overflow-wrap:anywhere]">
+                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed break-words">
                         {bindPolishOrphans(row.receiverLocation)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed [overflow-wrap:anywhere]">
+                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed break-words">
                         {bindPolishOrphans(row.result)}
                       </td>
                     </tr>
@@ -394,7 +395,7 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
               <h3 className="text-base font-semibold text-slate-900">
                 {bindPolishOrphans('„Pobierz PDF” a „Drukuj” — wybór trybu eksportu A4')}
               </h3>
-              <p className="mt-0.5 text-xs text-slate-600 [overflow-wrap:anywhere]">
+              <p className="mt-0.5 text-xs text-slate-600 break-words">
                 {bindPolishOrphans(
                   'Oba tryby zachowują symetryczne marginesy 20 mm z obu stron i numerację „str. X z Y” dla każdego dokumentu.'
                 )}
@@ -402,7 +403,7 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full min-w-[640px] table-fixed text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-slate-700">
                     <th className="px-3.5 py-2.5 font-semibold w-[22%]">Kryterium</th>
@@ -417,13 +418,13 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
                 <tbody className="divide-y divide-slate-200">
                   {PRINT_VS_PDF_COMPARISON.map((row, idx) => (
                     <tr key={idx} className="align-top">
-                      <td className="px-3.5 py-2.5 font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                      <td className="px-3.5 py-2.5 font-semibold text-slate-900 break-words">
                         {bindPolishOrphans(row.feature)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed [overflow-wrap:anywhere]">
+                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed break-words">
                         {bindPolishOrphans(row.directPdf)}
                       </td>
-                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed [overflow-wrap:anywhere]">
+                      <td className="px-3.5 py-2.5 text-slate-700 leading-relaxed break-words">
                         {bindPolishOrphans(row.systemPrint)}
                       </td>
                     </tr>
@@ -442,12 +443,12 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
               {DATA_SAFETY_AND_RODO_RULES.map((rule, idx) => (
                 <div
                   key={idx}
-                  className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 space-y-1.5"
+                  className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/50 p-4 space-y-1.5"
                 >
-                  <h4 className="text-xs font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                  <h4 className="text-xs font-semibold text-slate-900 break-words">
                     {bindPolishOrphans(rule.title)}
                   </h4>
-                  <p className="text-xs text-slate-600 leading-relaxed [overflow-wrap:anywhere]">
+                  <p className="text-xs text-slate-600 leading-relaxed break-words">
                     {bindPolishOrphans(rule.body)}
                   </p>
                 </div>
@@ -467,10 +468,10 @@ export const InstructionGuideView: React.FC<InstructionGuideViewProps> = ({
             <div className="divide-y divide-slate-200">
               {guide.faq.map((item, idx) => (
                 <div key={idx} className="py-3.5 first:pt-2 last:pb-1 space-y-1">
-                  <p className="text-xs font-semibold text-slate-950 [overflow-wrap:anywhere]">
+                  <p className="text-xs font-semibold text-slate-950 break-words">
                     {bindPolishOrphans(item.question)}
                   </p>
-                  <p className="text-xs text-slate-600 leading-relaxed [overflow-wrap:anywhere]">
+                  <p className="text-xs text-slate-600 leading-relaxed break-words">
                     {bindPolishOrphans(item.answer)}
                   </p>
                 </div>

@@ -12,12 +12,12 @@ interface SectionHeaderProps {
 
 export const SectionHeader: React.FC<SectionHeaderProps> = ({ index, title, subtitle }) => (
   <div className="border-b border-slate-200 pb-2 mb-4 min-w-0">
-    <h3 className="text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]">
+    <h3 className="text-sm font-semibold text-slate-900 break-words">
       <span className="font-mono-tabular text-blue-900 mr-2">{index}.</span>
       {bindPolishOrphans(title)}
     </h3>
     {subtitle && (
-      <p className="mt-0.5 text-xs text-slate-500 [overflow-wrap:anywhere]">
+      <p className="mt-0.5 text-xs text-slate-500 break-words">
         {bindPolishOrphans(subtitle)}
       </p>
     )}
@@ -103,13 +103,13 @@ export const Field: React.FC<FieldProps> = ({ label, htmlFor, hint, children }) 
       <div className="space-y-1.5 min-w-0">
         <label
           htmlFor={htmlFor}
-          className="block text-xs font-medium text-slate-700 [overflow-wrap:anywhere]"
+          className="block text-xs font-medium text-slate-700 break-words"
         >
           {bindPolishOrphans(label)}
         </label>
         {children}
         {hint && (
-          <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
+          <p className="text-xs text-slate-500 break-words">
             {bindPolishOrphans(hint)}
           </p>
         )}
@@ -126,13 +126,13 @@ export const Field: React.FC<FieldProps> = ({ label, htmlFor, hint, children }) 
       <div className="space-y-1.5 min-w-0">
         <label
           htmlFor={resolvedId}
-          className="block text-xs font-medium text-slate-700 [overflow-wrap:anywhere]"
+          className="block text-xs font-medium text-slate-700 break-words"
         >
           {bindPolishOrphans(label)}
         </label>
         {enhancedChildren}
         {hint && (
-          <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
+          <p className="text-xs text-slate-500 break-words">
             {bindPolishOrphans(hint)}
           </p>
         )}
@@ -144,13 +144,13 @@ export const Field: React.FC<FieldProps> = ({ label, htmlFor, hint, children }) 
     <div className="space-y-1.5 min-w-0" role="group" aria-labelledby={groupLabelId}>
       <span
         id={groupLabelId}
-        className="block text-xs font-medium text-slate-700 [overflow-wrap:anywhere]"
+        className="block text-xs font-medium text-slate-700 break-words"
       >
         {bindPolishOrphans(label)}
       </span>
       {children}
       {hint && (
-        <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
+        <p className="text-xs text-slate-500 break-words">
           {bindPolishOrphans(hint)}
         </p>
       )}
@@ -218,7 +218,7 @@ export const TemplateTextareaField: React.FC<TemplateTextareaFieldProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={textareaId}
-          className="block text-xs font-medium text-slate-700 [overflow-wrap:anywhere]"
+          className="block text-xs font-medium text-slate-700 min-w-0 break-words"
         >
           {bindPolishOrphans(label)}
         </label>
@@ -308,7 +308,7 @@ export const ConclusionsField: React.FC<ConclusionsFieldProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={textareaId}
-          className="block text-xs font-medium text-slate-700 [overflow-wrap:anywhere]"
+          className="block text-xs font-medium text-slate-700 min-w-0 break-words"
         >
           {bindPolishOrphans(label)}
         </label>
@@ -427,12 +427,12 @@ export const FormTopBar: React.FC<FormTopBarProps> = ({
   return (
     <div className="border-b border-slate-200 pb-4 mb-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
+        <div className="min-w-[220px] flex-1 max-w-full">
+          <p className="text-xs text-slate-500 break-words">
             {bindPolishOrphans(metaText)}
           </p>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <h2 className="text-lg font-semibold text-slate-900 max-w-full [overflow-wrap:anywhere]">
+            <h2 className="text-lg font-semibold text-slate-900 max-w-full break-words">
               {bindPolishOrphans(docTitle)}
             </h2>
             {isLocked && (
@@ -511,9 +511,9 @@ export const FormTopBar: React.FC<FormTopBarProps> = ({
           role="status"
           className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950"
         >
-          <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+          <div className="flex items-start sm:items-center gap-2 min-w-[220px] flex-1 max-w-full">
             <Lock className="w-3.5 h-3.5 mt-0.5 sm:mt-0 text-amber-700 shrink-0" aria-hidden="true" />
-            <p className="leading-relaxed [overflow-wrap:anywhere]">
+            <p className="leading-relaxed break-words">
               <strong>{bindPolishOrphans('Karta zablokowana (archiwum).')}</strong>{' '}
               {bindPolishOrphans(
                 'Edycja pól, nadpisywanie danymi z Profilu oraz usuwanie są wyłączone. Możesz drukować dokument, pobierać PDF lub utworzyć jego edytowalną kopię.'
@@ -542,7 +542,7 @@ export const DataMinimizationHint: React.FC = () => (
     className="no-print flex items-start gap-2.5 rounded-lg border border-blue-200/80 bg-blue-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700"
   >
     <Info className="w-4 h-4 mt-0.5 text-blue-900 shrink-0" aria-hidden="true" />
-    <p className="min-w-0 [overflow-wrap:anywhere]">
+    <p className="min-w-0 break-words">
       <strong className="font-semibold text-slate-900">Minimalizacja danych: </strong>
       {bindPolishOrphans(
         'Wpisuj tylko dane niezbędne do sporządzenia dokumentu. Unikaj zbędnych danych identyfikujących ucznia oraz danych o zdrowiu, jeśli nie są konieczne (zob. Regulamin § 5.3).'

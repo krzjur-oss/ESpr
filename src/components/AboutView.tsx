@@ -109,7 +109,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
         <div
           role="tablist"
           aria-label="Sekcje informacji o programie"
-          className="mt-5 flex flex-wrap gap-1.5 rounded-lg bg-slate-100 p-1 w-fit"
+          className="mt-5 flex flex-wrap gap-1.5 rounded-lg bg-slate-100 p-1 w-fit max-w-full"
         >
           <button
             type="button"
@@ -158,7 +158,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
             role="tab"
             aria-selected={activeSection === 'regulamin'}
             onClick={() => onChangeSection('regulamin')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeSection === 'regulamin'
                 ? 'bg-white text-blue-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -172,7 +172,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
             role="tab"
             aria-selected={activeSection === 'licencja'}
             onClick={() => onChangeSection('licencja')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeSection === 'licencja'
                 ? 'bg-white text-blue-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -191,7 +191,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
           <section className="rounded-xl border border-blue-200 bg-blue-50/70 p-6">
             <div className="flex items-start gap-3.5">
               <GraduationCap className="w-6 h-6 text-blue-900 shrink-0 mt-0.5" />
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-semibold text-slate-900">
                   Bezpłatne oprogramowanie dla nauczycieli, specjalistów i szkół
                 </h2>

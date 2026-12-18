@@ -177,8 +177,8 @@ const EfektyNauczaniaPrint: React.FC<SubTemplateProps<EfektyNauczaniaDoc>> = ({
         className: 'border-b-2 border-slate-900 pb-3 mb-4',
         render: () => (
           <>
-            <div className="flex items-start justify-between gap-4 text-[10.5px] text-slate-600 mb-1.5">
-              <span>{doc.schoolName || 'Nazwa szkoły / placówki'}</span>
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-[10.5px] text-slate-600 mb-1.5">
+              <span className="min-w-0 break-words">{doc.schoolName || 'Nazwa szkoły / placówki'}</span>
               <span className="font-mono-tabular shrink-0">
                 Rok szkolny {doc.schoolYear || '—'} · Semestr {doc.semester}
               </span>
@@ -194,7 +194,7 @@ const EfektyNauczaniaPrint: React.FC<SubTemplateProps<EfektyNauczaniaDoc>> = ({
         key: 'meta-table',
         className: 'mb-4',
         render: () => (
-          <table className="w-full border border-slate-300 text-[11px]">
+          <table className="w-full table-fixed border border-slate-300 text-[11px]">
             <tbody>
               <tr className="border-b border-slate-300">
                 <th className="w-1/4 bg-slate-50 px-2.5 py-1.5 text-left font-semibold text-slate-700 border-r border-slate-300">
@@ -448,8 +448,8 @@ const ZbiorczeEfektyPrint: React.FC<SubTemplateProps<ZbiorczeEfektyDoc>> = ({
         className: 'border-b-2 border-slate-900 pb-3 mb-4',
         render: () => (
           <>
-            <div className="flex items-start justify-between gap-4 text-[10.5px] text-slate-600 mb-1.5">
-              <span>{doc.schoolName || 'Nazwa szkoły / placówki'}</span>
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-[10.5px] text-slate-600 mb-1.5">
+              <span className="min-w-0 break-words">{doc.schoolName || 'Nazwa szkoły / placówki'}</span>
               <span className="font-mono-tabular shrink-0">
                 Rok szkolny {doc.schoolYear || '—'} · Semestr {doc.semester}
               </span>
@@ -481,16 +481,16 @@ const ZbiorczeEfektyPrint: React.FC<SubTemplateProps<ZbiorczeEfektyDoc>> = ({
         kind: 'table',
         key: 'sec-1-table',
         wrapperClassName: 'mb-4',
-        tableClassName: 'w-full border border-slate-300 text-[10.5px]',
+        tableClassName: 'w-full table-fixed border border-slate-300 text-[10.5px]',
         thead: (
           <thead>
             <tr className="bg-slate-100 border-b border-slate-300 text-left">
-              <th className="px-2 py-1.5 border-r border-slate-300">Klasa</th>
-              <th className="px-2 py-1.5 border-r border-slate-300">Nauczyciel</th>
-              <th className="px-2 py-1.5 border-r border-slate-300">Podstawa programowa</th>
-              <th className="px-2 py-1.5 border-r border-slate-300 text-center">Ndst</th>
-              <th className="px-2 py-1.5 border-r border-slate-300 text-center">Cel</th>
-              <th className="px-2 py-1.5">Uwagi</th>
+              <th className="px-2 py-1.5 border-r border-slate-300 w-[10%]">Klasa</th>
+              <th className="px-2 py-1.5 border-r border-slate-300 w-[18%]">Nauczyciel</th>
+              <th className="px-2 py-1.5 border-r border-slate-300 w-[27%]">Podstawa programowa</th>
+              <th className="px-2 py-1.5 border-r border-slate-300 text-center w-[8%]">Ndst</th>
+              <th className="px-2 py-1.5 border-r border-slate-300 text-center w-[8%]">Cel</th>
+              <th className="px-2 py-1.5 w-[29%]">Uwagi</th>
             </tr>
           </thead>
         ),
@@ -628,8 +628,8 @@ const KartaInformacyjnaPrint: React.FC<SubTemplateProps<KartaInformacyjnaDoc>> =
         className: 'border-b-2 border-slate-900 pb-3 mb-4',
         render: () => (
           <>
-            <div className="flex items-start justify-between gap-4 text-[10.5px] text-slate-600 mb-1.5">
-              <span>{doc.schoolName || 'Nazwa szkoły / placówki'}</span>
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-[10.5px] text-slate-600 mb-1.5">
+              <span className="min-w-0 break-words">{doc.schoolName || 'Nazwa szkoły / placówki'}</span>
               <span className="font-mono-tabular shrink-0">Rok szkolny {doc.schoolYear || '—'}</span>
             </div>
             <h1 className="font-serif-doc text-lg font-bold text-slate-950 tracking-tight">
@@ -647,7 +647,7 @@ const KartaInformacyjnaPrint: React.FC<SubTemplateProps<KartaInformacyjnaDoc>> =
         key: 'meta-table',
         className: 'mb-4',
         render: () => (
-          <table className="w-full border border-slate-300 text-[11px]">
+          <table className="w-full table-fixed border border-slate-300 text-[11px]">
             <tbody>
               <tr className="border-b border-slate-300">
                 <th className="w-1/3 bg-slate-50 px-2.5 py-1.5 text-left font-semibold text-slate-700 border-r border-slate-300">
@@ -678,8 +678,8 @@ const KartaInformacyjnaPrint: React.FC<SubTemplateProps<KartaInformacyjnaDoc>> =
                         .filter((s) => s.subject.trim())
                         .map((s) => (
                           <li key={s.id} className="flex justify-between gap-4">
-                            <span>{s.subject}</span>
-                            <span className="font-mono-tabular font-medium">
+                            <span className="min-w-0 break-words">{s.subject}</span>
+                            <span className="font-mono-tabular font-medium shrink-0 whitespace-nowrap">
                               {s.hours || '—'} godz.
                             </span>
                           </li>
@@ -765,7 +765,7 @@ const KartaInformacyjnaPrint: React.FC<SubTemplateProps<KartaInformacyjnaDoc>> =
         kind: 'table',
         key: 'sec-6-table',
         wrapperClassName: 'mb-3.5',
-        tableClassName: 'w-full border border-slate-300 text-[10.5px]',
+        tableClassName: 'w-full table-fixed border border-slate-300 text-[10.5px]',
         thead: (
           <thead>
             <tr className="bg-slate-100 border-b border-slate-300 text-left">
@@ -803,7 +803,7 @@ const KartaInformacyjnaPrint: React.FC<SubTemplateProps<KartaInformacyjnaDoc>> =
         kind: 'table',
         key: 'sec-7-table',
         wrapperClassName: 'mb-3.5',
-        tableClassName: 'w-full border border-slate-300 text-[10.5px]',
+        tableClassName: 'w-full table-fixed border border-slate-300 text-[10.5px]',
         thead: (
           <thead>
             <tr className="bg-slate-100 border-b border-slate-300 text-left">
@@ -866,8 +866,8 @@ const PodsumowanieSpecjalistyPrint: React.FC<SubTemplateProps<PodsumowanieSpecja
         className: 'border-b-2 border-slate-900 pb-3 mb-4',
         render: () => (
           <>
-            <div className="flex items-start justify-between gap-4 text-[10.5px] text-slate-600 mb-1.5">
-              <span>{doc.schoolName || 'Nazwa szkoły / placówki'}</span>
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-[10.5px] text-slate-600 mb-1.5">
+              <span className="min-w-0 break-words">{doc.schoolName || 'Nazwa szkoły / placówki'}</span>
               <span className="font-mono-tabular shrink-0">
                 Rok szkolny {doc.schoolYear || '—'} · Semestr {doc.semester}
               </span>
@@ -886,7 +886,7 @@ const PodsumowanieSpecjalistyPrint: React.FC<SubTemplateProps<PodsumowanieSpecja
         key: 'meta-table',
         className: 'mb-4',
         render: () => (
-          <table className="w-full border border-slate-300 text-[11px]">
+          <table className="w-full table-fixed border border-slate-300 text-[11px]">
             <tbody>
               <tr className="border-b border-slate-300">
                 <th className="w-1/3 bg-slate-50 px-2.5 py-1.5 text-left font-semibold text-slate-700 border-r border-slate-300">
@@ -1000,10 +1000,10 @@ const UzasadnienieNieklasyfikowaniaPrint: React.FC<
         kind: 'block',
         key: 'top-bar',
         keepWithNext: true,
-        className: 'flex items-start justify-between gap-4 text-[11px] mb-5',
+        className: 'flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-[11px] mb-5',
         render: () => (
           <>
-            <span className="text-slate-600 text-[10.5px] font-sans">
+            <span className="text-slate-600 text-[10.5px] font-sans min-w-0 break-words">
               {doc.schoolName?.trim() || ''}
             </span>
             <span className="font-mono-tabular shrink-0 text-[11.5px]">
@@ -1167,10 +1167,10 @@ const UzasadnienieNdstPrint: React.FC<SubTemplateProps<UzasadnienieNdstDoc>> = (
         kind: 'block',
         key: 'top-bar',
         keepWithNext: true,
-        className: 'flex items-start justify-between gap-4 text-[11px] mb-3',
+        className: 'flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-[11px] mb-3',
         render: () => (
           <>
-            <span className="text-slate-600 text-[10.5px] font-sans">
+            <span className="text-slate-600 text-[10.5px] font-sans min-w-0 break-words">
               {doc.schoolName?.trim() || ''}
             </span>
             <span className="font-mono-tabular shrink-0 text-[11px]">

@@ -202,4 +202,44 @@ describe('Instruction guide center, contextual shortcuts, and A4 print sheets', 
     fireEvent.click(screen.getByRole('button', { name: 'Instrukcja nadzoru' }));
     expect(onOpenDirectorInstructions).toHaveBeenCalledTimes(1);
   });
+
+  it('chroni nagłówki kroków, lokalizacje i tabele w instrukcji przed zgniataniem tekstu (regresja układu Koordynatora)', () => {
+    const { container } = render(
+      <InstructionGuideView
+        activeRole="koordynator"
+        onChangeRole={vi.fn()}
+        onDownloadPdf={vi.fn()}
+        onPrint={vi.fn()}
+      />
+    );
+
+    const stepHeadings = Array.from(container.querySelectorAll('ol h4'));
+    expect(stepHeadings.length).toBeGreaterThan(0);
+    for (const h4 of stepHeadings) {
+      expect(h4.className).toContain('break-words');
+      expect(h4.className).not.toContain('[overflow-wrap:anywhere]');
+    }
+
+    const locationLabels = screen.getAllByText(/Gdzie w programie:/);
+    expect(locationLabels.length).toBe(stepHeadings.length);
+    for (const label of locationLabels) {
+      const p = label.closest('p');
+      expect(p).toBeTruthy();
+      expect(p?.className).toContain('break-words');
+      expect(p?.className).not.toContain('shrink-0');
+    }
+
+    const tables = Array.from(container.querySelectorAll('table'));
+    expect(tables).toHaveLength(2);
+    for (const table of tables) {
+      expect(table.className).toContain('table-fixed');
+    }
+
+    const sheetRender = render(<InstructionPrintSheet role="koordynator" />);
+    const sheetTables = Array.from(sheetRender.container.querySelectorAll('table'));
+    expect(sheetTables).toHaveLength(2);
+    for (const table of sheetTables) {
+      expect(table.className).toContain('table-fixed');
+    }
+  });
 });

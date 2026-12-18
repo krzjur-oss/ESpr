@@ -397,11 +397,11 @@ export const EfektyNauczaniaForm: React.FC<Props> = ({
         />
         <div className="space-y-5">
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-xs font-medium text-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+              <span className="text-xs font-medium text-slate-700 min-w-0 break-words">
                 Podsumowanie efektów zindywidualizowanej ścieżki kształcenia
               </span>
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 whitespace-nowrap shrink-0 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={doc.individualPathNotApplicable}
@@ -426,11 +426,11 @@ export const EfektyNauczaniaForm: React.FC<Props> = ({
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-xs font-medium text-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+              <span className="text-xs font-medium text-slate-700 min-w-0 break-words">
                 Udział w konkursach, zawodach międzyszkolnych i sukcesy uczniów
               </span>
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 whitespace-nowrap shrink-0 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={doc.competitionsNone}

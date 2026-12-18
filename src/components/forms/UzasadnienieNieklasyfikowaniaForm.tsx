@@ -229,7 +229,7 @@ export const UzasadnienieNieklasyfikowaniaForm: React.FC<Props> = ({
             </Field>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-2 text-xs text-slate-700 leading-relaxed [overflow-wrap:anywhere]">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-2 text-xs text-slate-700 leading-relaxed break-words">
             <p className="font-semibold text-slate-900">
               {bindPolishOrphans('Treść oficjalnego uzasadnienia na wydruku:')}
             </p>
