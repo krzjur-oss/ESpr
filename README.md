@@ -1,14 +1,15 @@
 # E-Sprawozdania — Kreator Sprawozdań Szkolnych (Local-First PWA)
 
-**Aktualna wersja:** `1.8.13` (grudzień 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
+**Aktualna wersja:** `1.8.14` (grudzień 2026) · [Historia zmian (`CHANGELOG.md`)](./CHANGELOG.md)
 
 Aplikacja webowa w modelu Local-First PWA (działająca offline w przeglądarce po wczytaniu zasobów przez Service Worker) dla nauczycieli, wychowawców, specjalistów i dyrektorów szkół do tworzenia, archiwizowania, podglądu A4, bezpośredniego eksportu PDF oraz drukowania sprawozdań semestralnych i rocznych.
 
 > **Status prawny dokumentów:** E‑Sprawozdania jest narzędziem pomocniczym do przygotowywania roboczych kart, zestawień i sprawozdań. Nie zastępuje dzienników, arkuszy ocen ani innej dokumentacji, której prowadzenie, treść, forma, podpisy i przechowywanie wynikają z przepisów prawa lub procedur placówki. Przed wykorzystaniem dokumentu należy zweryfikować jego zgodność z wymaganiami dyrektora i szkoły.
 
-## Najważniejsze funkcje (v1.8.13)
+## Najważniejsze funkcje (v1.8.14)
 
 - **8 typów roboczych dokumentów szkolnych:** Karta efektów nauczania (z eksportem paczek JSON dla koordynatora), Zbiorcze sprawozdanie koordynatora (klasy I–III i przedmiotowe z odbiorem kart od nauczycieli, porównywaniem poprawek, scalaniem powtarzających się wpisów w pkt 03–04 i porządkowaniem klas), Karta informacyjna nauczyciela, Podsumowanie efektów pracy specjalisty (6 ról), Uzasadnienie nieklasyfikowania (NKL), Uzasadnienie oceny niedostatecznej (NDST), Protokół z posiedzenia Rady Pedagogicznej oraz Opinia o funkcjonowaniu ucznia w szkole.
+- **Wbudowane instrukcje obsługi (Nauczyciel, Koordynator, Nadzór dyrektora):** Zakładka **O programie → Instrukcja** oraz kontekstowe skróty w Kreatorze, Zbiorczym sprawozdaniu koordynatora i Nadzorze dyrektora z przełącznikiem ról, tabelą obiegu paczek `.json`, porównaniem `Pobierz PDF` vs `Drukuj`, podglądem A4 oraz wydrukiem lub zapisem PDF dla jednej roli albo kompletu 3 ról dla rady pedagogicznej.
 - **Wyszukiwanie w bazie wniosków i szablonach własnych:** Własna baza wniosków i wielokrotnego użytku szablony z filtrowaniem wyłącznie po treści, podświetlaniem dopasowań i bezpośrednim wstawianiem do aktywnej karty.
 - **Rzeczywista paginacja A4, marginesy 20 mm i bezpośredni eksport PDF:** Podgląd na żywo i podgląd A4 w postaci osobnych arkuszy A4 z wyśrodkowaną dolną numeracją stron (`str. X z Y`, liczoną od 1 dla każdego dokumentu), równymi lewym i prawym marginesem `20 mm` oraz ochroną jednoliterowych polskich spójników (`a, i, o, u, w, z`) twardą spacją w podglądach, druku systemowym i eksporcie `.pdf` (`jsPDF` + `html2canvas-pro`) z paskiem postępu, możliwością anulowania (limit 40 arkuszy na przebieg) i adaptacyjnym skalowaniem.
 - **Kopia zapasowa JSON oraz archiwum `.zip` (limit importu 25 MiB):** Eksport pełnej kopii lub kopii zawężonej do wybranego roku szkolnego z opóźnionym (nieblokującym) podglądem rozmiaru, osobnym śledzeniem pełnych i częściowych eksportów oraz bezpiecznym przywracaniem ze strumieniową ochroną dekompresji.

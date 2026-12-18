@@ -45,6 +45,7 @@ import { UzasadnienieNdstForm } from './components/forms/UzasadnienieNdstForm';
 import { UzasadnienieNieklasyfikowaniaForm } from './components/forms/UzasadnienieNieklasyfikowaniaForm';
 import { ZbiorczeEfektyForm } from './components/forms/ZbiorczeEfektyForm';
 import { ClassCollectivePrintSheet } from './components/print/ClassCollectivePrintSheet';
+import { InstructionPrintSheet } from './components/print/InstructionPrintSheet';
 import { PrintDocumentRenderer } from './components/print/PrintDocumentRenderer';
 import { ScaledA4PreviewStack } from './components/print/ScaledA4PreviewStack';
 import {
@@ -53,6 +54,11 @@ import {
   TemplatesProvider,
 } from './context/TemplatesContext';
 import { APP_VERSION } from './data/changelog';
+import {
+  DEFAULT_INSTRUCTION_PRINT_ROLES,
+  INSTRUCTION_GUIDES,
+  InstructionRole,
+} from './data/instructions';
 import { acquireInertLock, useDialogFocus } from './hooks/useDialogFocus';
 import { formatFileSizeMiB, validateImportFileMetadata } from './utils/importLimits';
 import { suggestCategoryIdForDocument } from './data/wnioskiDatabase';
@@ -217,6 +223,7 @@ export default function App() {
   const skipNextAutoSaveRef = useRef(false);
   const [activeTab, setActiveTab] = useState<MainTab>('kreator');
   const [aboutSection, setAboutSection] = useState<AboutSection>('info');
+  const [instructionRole, setInstructionRole] = useState<InstructionRole>('nauczyciel');
   const [layoutMode, setLayoutMode] = useState<EditorLayoutMode>('split');
   const [printMode, setPrintMode] = useState<'active' | 'all'>('active');
   const [yearFilter, setYearFilter] = useState<string>('all');
@@ -255,6 +262,9 @@ export default function App() {
   const [printSupervisionReports, setPrintSupervisionReports] = useState<
     ClassCollectiveReport[] | null
   >(null);
+  const [printInstructionRoles, setPrintInstructionRoles] = useState<InstructionRole[] | null>(
+    null
+  );
   const printAreaRef = useRef<HTMLDivElement | null>(null);
   const pdfAbortControllerRef = useRef<AbortController | null>(null);
   const persistentStorageRequestedRef = useRef(false);
@@ -1338,6 +1348,7 @@ export default function App() {
 
   const handlePrintSupervisionClass = (report: ClassCollectiveReport) => {
     flushSync(() => {
+      setPrintInstructionRoles(null);
       setPrintOverrideDocs(null);
       setPrintSupervisionReports([report]);
     });
@@ -1353,6 +1364,7 @@ export default function App() {
   const handlePrintAllSupervisionClasses = () => {
     if (supervisionBatchReports.length === 0) return;
     flushSync(() => {
+      setPrintInstructionRoles(null);
       setPrintOverrideDocs(null);
       setPrintSupervisionReports(supervisionBatchReports);
     });
@@ -1373,6 +1385,7 @@ export default function App() {
   const handlePrintActiveDocument = () => {
     if (!activeDoc) return;
     flushSync(() => {
+      setPrintInstructionRoles(null);
       setPrintSupervisionReports(null);
       setPrintOverrideDocs([activeDoc]);
     });
@@ -1385,6 +1398,7 @@ export default function App() {
     if (batchDocuments.length === 0) return;
     const yearSuffix = yearFilter !== 'all' ? ` (${yearFilter})` : '';
     flushSync(() => {
+      setPrintInstructionRoles(null);
       setPrintSupervisionReports(null);
       setPrintOverrideDocs(batchDocuments);
     });
@@ -1485,15 +1499,58 @@ export default function App() {
       pdfAbortControllerRef.current = null;
       setPrintOverrideDocs(null);
       setPrintSupervisionReports(null);
+      setPrintInstructionRoles(null);
       setIsGeneratingPdf(false);
       setPdfProgress(null);
     }
+  };
+
+  const getInstructionExportLabel = (roles: InstructionRole[]): string => {
+    const normalized = roles.length > 0 ? roles : DEFAULT_INSTRUCTION_PRINT_ROLES;
+    const firstRole = normalized[0];
+    if (normalized.length === 1 && firstRole) {
+      return `Instrukcja obslugi - ${INSTRUCTION_GUIDES[firstRole].tabLabel} (E-Sprawozdania v${APP_VERSION})`;
+    }
+    return `Instrukcja obslugi - Komplet 3 role (E-Sprawozdania v${APP_VERSION})`;
+  };
+
+  const handleDownloadInstructionPdf = (roles: InstructionRole[]) => {
+    const targetRoles = roles.length > 0 ? roles : DEFAULT_INSTRUCTION_PRINT_ROLES;
+    void runPdfExportForRender(
+      () => {
+        setPrintOverrideDocs(null);
+        setPrintSupervisionReports(null);
+        setPrintInstructionRoles(targetRoles);
+      },
+      getInstructionExportLabel(targetRoles),
+      targetRoles.length
+    );
+  };
+
+  const handlePrintInstructions = (roles: InstructionRole[]) => {
+    const targetRoles = roles.length > 0 ? roles : DEFAULT_INSTRUCTION_PRINT_ROLES;
+    flushSync(() => {
+      setPrintOverrideDocs(null);
+      setPrintSupervisionReports(null);
+      setPrintInstructionRoles(targetRoles);
+    });
+    triggerWindowPrint(getInstructionExportLabel(targetRoles), () => {
+      setPrintInstructionRoles(null);
+    });
+  };
+
+  const openInstructions = (role: InstructionRole = 'nauczyciel') => {
+    setInstructionRole(role);
+    setAboutSection('instrukcja');
+    setActiveTab('o_programie');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDownloadPdfSupervisionClass = (report: ClassCollectiveReport) => {
     const yearSuffix = supervisionYearFilter !== 'all' ? ` (${supervisionYearFilter})` : '';
     void runPdfExportForRender(
       () => {
+        setPrintInstructionRoles(null);
         setPrintOverrideDocs(null);
         setPrintSupervisionReports([report]);
       },
@@ -1512,6 +1569,7 @@ export default function App() {
         : '';
     void runPdfExportForRender(
       () => {
+        setPrintInstructionRoles(null);
         setPrintOverrideDocs(null);
         setPrintSupervisionReports(supervisionBatchReports);
       },
@@ -1524,6 +1582,7 @@ export default function App() {
     if (!activeDoc) return;
     void runPdfExportForRender(
       () => {
+        setPrintInstructionRoles(null);
         setPrintSupervisionReports(null);
         setPrintOverrideDocs([activeDoc]);
       },
@@ -1537,6 +1596,7 @@ export default function App() {
     const yearSuffix = yearFilter !== 'all' ? ` (${yearFilter})` : '';
     void runPdfExportForRender(
       () => {
+        setPrintInstructionRoles(null);
         setPrintSupervisionReports(null);
         setPrintOverrideDocs(batchDocuments);
       },
@@ -1546,6 +1606,10 @@ export default function App() {
   };
 
   const handleDownloadPdf = () => {
+    if (activeTab === 'o_programie' && aboutSection === 'instrukcja') {
+      handleDownloadInstructionPdf([instructionRole]);
+      return;
+    }
     if (activeTab === 'nadzor') {
       handleDownloadPdfAllSupervisionClasses();
       return;
@@ -1558,6 +1622,7 @@ export default function App() {
     const yearSuffix = yearFilter !== 'all' ? ` (${yearFilter})` : '';
     void runPdfExportForRender(
       () => {
+        setPrintInstructionRoles(null);
         setPrintSupervisionReports(null);
         setPrintOverrideDocs(null);
       },
@@ -1567,6 +1632,10 @@ export default function App() {
   };
 
   const handlePrint = () => {
+    if (activeTab === 'o_programie' && aboutSection === 'instrukcja') {
+      handlePrintInstructions([instructionRole]);
+      return;
+    }
     if (activeTab === 'nadzor') {
       handlePrintAllSupervisionClasses();
       return;
@@ -1578,6 +1647,7 @@ export default function App() {
     }
     const yearSuffix = yearFilter !== 'all' ? ` (${yearFilter})` : '';
     flushSync(() => {
+      setPrintInstructionRoles(null);
       setPrintSupervisionReports(null);
       setPrintOverrideDocs(null);
     });
@@ -1596,8 +1666,13 @@ export default function App() {
       activeDoc.type === 'podsumowanie_specjalisty' ||
       activeDoc.type === 'opinia_funkcjonowania_ucznia');
 
-  const hasPrintableContent =
-    activeTab === 'nadzor' ? supervisionReports.length > 0 : docsToPrint.length > 0;
+  const isInstructionViewActive = activeTab === 'o_programie' && aboutSection === 'instrukcja';
+
+  const hasPrintableContent = isInstructionViewActive
+    ? true
+    : activeTab === 'nadzor'
+      ? supervisionReports.length > 0
+      : docsToPrint.length > 0;
 
   const backupReminder = useMemo(
     () => shouldShowBackupReminder(state, backupReminderMeta),
@@ -2132,6 +2207,7 @@ export default function App() {
               isGeneratingPdf={isGeneratingPdf}
               pdfProgress={pdfProgress}
               onCancelPdf={handleCancelPdf}
+              onOpenInstructions={() => openInstructions('dyrektor')}
             />
           </Suspense>
         )}
@@ -2171,6 +2247,11 @@ export default function App() {
             <AboutView
               activeSection={aboutSection}
               onChangeSection={setAboutSection}
+              instructionRole={instructionRole}
+              onChangeInstructionRole={setInstructionRole}
+              onDownloadInstructionPdf={handleDownloadInstructionPdf}
+              onPrintInstructions={handlePrintInstructions}
+              isGeneratingPdf={isGeneratingPdf}
               pwaUpdateState={pwaUpdateState}
               pwaUpdateBlockReason={pwaUpdateBlockReason}
               isApplyingPwaUpdate={isApplyingPwaUpdate}
@@ -2221,6 +2302,7 @@ export default function App() {
               onOpenNewYearModal={() => setRolloverOpen(true)}
               onOpenCoordinatorExport={() => setExportCoordinatorOpen(true)}
               onOpenSupervisionExport={() => setExportSupervisionOpen(true)}
+              onOpenInstructions={() => openInstructions('nauczyciel')}
             />
 
             {/* Editor + Live Print Preview Workspace */}
@@ -2419,6 +2501,7 @@ export default function App() {
                                   setConfirmDialog({ kind: 'reset_doc', doc: activeDoc });
                                 }
                               }}
+                              onOpenInstructions={() => openInstructions('koordynator')}
                             />
                           )}
                           {activeDoc.type === 'karta_informacyjna' && (
@@ -2595,6 +2678,13 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => openInstructions('nauczyciel')}
+              className="hover:text-blue-900 hover:underline cursor-pointer"
+            >
+              Instrukcja
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setAboutSection('changelog');
                 setActiveTab('o_programie');
@@ -2632,21 +2722,29 @@ export default function App() {
 
       {/* Dedicated print-only container using loaded styles & @media print */}
       <div id="print-area" ref={printAreaRef} aria-hidden="true" className="print-only-root">
-        {printSupervisionReports !== null
-          ? printSupervisionReports.map((report, index) => (
-              <ClassCollectivePrintSheet
-                key={`${report.notesKey}:${index}`}
-                report={report}
-                isLast={index === printSupervisionReports.length - 1}
+        {printInstructionRoles !== null
+          ? printInstructionRoles.map((role, index) => (
+              <InstructionPrintSheet
+                key={`instruction-print-${role}`}
+                role={role}
+                isLast={index === printInstructionRoles.length - 1}
               />
             ))
-          : renderedPrintDocs.map((doc, index) => (
-              <PrintDocumentRenderer
-                key={doc.id}
-                doc={doc}
-                isLast={index === renderedPrintDocs.length - 1}
-              />
-            ))}
+          : printSupervisionReports !== null
+            ? printSupervisionReports.map((report, index) => (
+                <ClassCollectivePrintSheet
+                  key={`${report.notesKey}:${index}`}
+                  report={report}
+                  isLast={index === printSupervisionReports.length - 1}
+                />
+              ))
+            : renderedPrintDocs.map((doc, index) => (
+                <PrintDocumentRenderer
+                  key={doc.id}
+                  doc={doc}
+                  isLast={index === renderedPrintDocs.length - 1}
+                />
+              ))}
       </div>
 
       <OfflineIndicator />

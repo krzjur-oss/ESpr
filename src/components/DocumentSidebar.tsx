@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BookOpen,
   CalendarArrowUp,
   Copy,
   FileDown,
@@ -68,6 +69,7 @@ interface DocumentSidebarProps {
   onOpenNewYearModal: () => void;
   onOpenCoordinatorExport: () => void;
   onOpenSupervisionExport: () => void;
+  onOpenInstructions?: () => void;
 }
 
 export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
@@ -103,6 +105,7 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
   onOpenNewYearModal,
   onOpenCoordinatorExport,
   onOpenSupervisionExport,
+  onOpenInstructions,
 }) => {
   const [showNewMenu, setShowNewMenu] = useState(false);
   const selectedIdSet = useMemo(() => new Set(selectedPrintIds), [selectedPrintIds]);
@@ -282,6 +285,17 @@ export const DocumentSidebar: React.FC<DocumentSidebarProps> = ({
               <span>Wyślij paczkę do dyrektora</span>
             </button>
           </div>
+        )}
+
+        {onOpenInstructions && (
+          <button
+            type="button"
+            onClick={onOpenInstructions}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-900 transition-colors cursor-pointer"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-blue-900 shrink-0" />
+            <span>Instrukcja obsługi</span>
+          </button>
         )}
 
         {showNewMenu && (

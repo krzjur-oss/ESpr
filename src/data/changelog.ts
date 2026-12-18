@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.13';
+export const APP_VERSION = '1.8.14';
 export const APP_RELEASE_DATE = 'grudzień 2026';
 
 export interface ChangelogEntry {
@@ -10,6 +10,18 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '1.8.14',
+    date: 'grudzień 2026',
+    title: 'Wbudowane centrum instrukcji obsługi (Nauczyciel, Koordynator, Nadzór dyrektora)',
+    summary:
+      'Dodano w zakładce „O programie → Instrukcja” rozbudowany, oparty na rolach przewodnik po pełnym obiegu dokumentów w szkole wraz z kontekstowymi skrótami w Kreatorze, Zbiorczym sprawozdaniu koordynatora i Nadzorze dyrektora oraz możliwością podglądu, wydruku A4 i bezpośredniego zapisu do pliku PDF dla wybranej roli lub całego kompletu 3 ról.',
+    changes: [
+      'Utworzono bazę instrukcji (src/data/instructions.ts) oraz widok InstructionGuideView z przełącznikiem ról: Nauczyciel, Koordynator i Nadzór dyrektora, opisem pełnego obiegu pracy (Profil, 8 typów dokumentów, paczki .json, porównywanie zmian, Nadzór dyrektora, kopie JSON/.ZIP z limitem 25 MiB, RODO i aktualizacje PWA), tabelą przekazywania paczek między rolami, porównaniem trybów Pobierz PDF vs Drukuj oraz sekcją FAQ.',
+      'Dodano kontekstowe przyciski skrótów otwierające od razu właściwą rolę instrukcji: „Instrukcja obsługi” w panelu bocznym Kreatora (Nauczyciel), „Instrukcja koordynatora” w sekcji „Karty przedmiotowe otrzymane od nauczycieli” (Koordynator), „Instrukcja nadzoru” w górnym pasku Nadzoru dyrektora (Nadzór dyrektora), a także przycisk w sekcji „O programie” i odnośnik w stopce aplikacji.',
+      'Dodano drukowalny i paginowany szablon A4 InstructionPrintSheet (PaginatedA4Document z równymi marginesami 20 mm, wiązaniem jednoliterowych polskich spójników oraz osobną numeracją „str. X z Y” dla każdej roli), podgląd A4 w aplikacji oraz pełną integrację z przyciskami „Pobierz PDF” i „Drukuj” w zakładce Instrukcja (dla jednej roli lub całego kompletu 3 ról dla rady pedagogicznej).',
+    ],
+  },
   {
     version: '1.8.13',
     date: 'grudzień 2026',

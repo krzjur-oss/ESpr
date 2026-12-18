@@ -23,6 +23,8 @@ import {
   getPwaUpdateSnapshot,
   type PwaUpdateSnapshot,
 } from '../utils/pwaUpdate';
+import { InstructionRole } from '../data/instructions';
+import { InstructionGuideView } from './InstructionGuideView';
 import {
   AuxiliaryToolNoticeCallout,
   BackupRecommendationCallout,
@@ -31,11 +33,16 @@ import {
   WldeLicenseContent,
 } from './legal/LegalDocumentsContent';
 
-export type AboutSection = 'info' | 'changelog' | 'regulamin' | 'licencja';
+export type AboutSection = 'info' | 'instrukcja' | 'changelog' | 'regulamin' | 'licencja';
 
 interface AboutViewProps {
   activeSection: AboutSection;
   onChangeSection: (section: AboutSection) => void;
+  instructionRole?: InstructionRole;
+  onChangeInstructionRole?: (role: InstructionRole) => void;
+  onDownloadInstructionPdf?: (roles: InstructionRole[]) => void;
+  onPrintInstructions?: (roles: InstructionRole[]) => void;
+  isGeneratingPdf?: boolean;
   pwaUpdateState?: PwaUpdateSnapshot;
   pwaUpdateBlockReason?: string | null;
   isApplyingPwaUpdate?: boolean;
@@ -46,12 +53,21 @@ interface AboutViewProps {
 export const AboutView: React.FC<AboutViewProps> = ({
   activeSection,
   onChangeSection,
+  instructionRole,
+  onChangeInstructionRole,
+  onDownloadInstructionPdf,
+  onPrintInstructions,
+  isGeneratingPdf = false,
   pwaUpdateState,
   pwaUpdateBlockReason = null,
   isApplyingPwaUpdate = false,
   onCheckPwaUpdate,
   onApplyPwaUpdate,
 }) => {
+  const [localInstructionRole, setLocalInstructionRole] =
+    useState<InstructionRole>('nauczyciel');
+  const effectiveInstructionRole = instructionRole ?? localInstructionRole;
+  const handleRoleChange = onChangeInstructionRole ?? setLocalInstructionRole;
   const effectivePwaState = pwaUpdateState ?? getPwaUpdateSnapshot();
   const isCheckingUpdate = effectivePwaState.checkStatus === 'checking';
   const handleCheckUpdateClick = () => {
@@ -100,7 +116,7 @@ export const AboutView: React.FC<AboutViewProps> = ({
             role="tab"
             aria-selected={activeSection === 'info'}
             onClick={() => onChangeSection('info')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeSection === 'info'
                 ? 'bg-white text-blue-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -112,9 +128,23 @@ export const AboutView: React.FC<AboutViewProps> = ({
           <button
             type="button"
             role="tab"
+            aria-selected={activeSection === 'instrukcja'}
+            onClick={() => onChangeSection('instrukcja')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeSection === 'instrukcja'
+                ? 'bg-white text-blue-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Instrukcja</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeSection === 'changelog'}
             onClick={() => onChangeSection('changelog')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeSection === 'changelog'
                 ? 'bg-white text-blue-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -168,6 +198,16 @@ export const AboutView: React.FC<AboutViewProps> = ({
                 <p className="mt-1.5 text-sm text-slate-700 leading-relaxed">
                   Program <strong>E-Sprawozdania</strong> jest udostępniany całkowicie za darmo dla nauczycieli, wychowawców, pedagogów, psychologów, logopedów, bibliotekarzy, koordynatorów oraz placówek oświatowych (zarówno do pracy w szkole, jak i na własnym sprzęcie w domu). Aplikacja nie zawiera reklam, opłat ani rejestracji konta.
                 </p>
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => onChangeSection('instrukcja')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-900 hover:bg-blue-50 transition-colors cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                    <span>Otwórz instrukcję obsługi (Nauczyciel / Koordynator / Nadzór)</span>
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -393,6 +433,17 @@ export const AboutView: React.FC<AboutViewProps> = ({
               )}
           </section>
         </div>
+      )}
+
+      {/* SECTION 1a: Interactive Instruction Guide */}
+      {activeSection === 'instrukcja' && (
+        <InstructionGuideView
+          activeRole={effectiveInstructionRole}
+          onChangeRole={handleRoleChange}
+          onDownloadPdf={(roles) => onDownloadInstructionPdf?.(roles)}
+          onPrint={(roles) => onPrintInstructions?.(roles)}
+          isGeneratingPdf={isGeneratingPdf}
+        />
       )}
 
       {/* SECTION 1b: Changelog */}

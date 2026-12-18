@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -70,6 +71,7 @@ interface Props {
   onOpenConclusionsPicker: () => void;
   onToggleLock?: () => void;
   onRequestReset: () => void;
+  onOpenInstructions?: () => void;
 }
 
 export const ZbiorczeEfektyForm: React.FC<Props> = ({
@@ -81,6 +83,7 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
   onOpenConclusionsPicker,
   onToggleLock,
   onRequestReset,
+  onOpenInstructions,
 }) => {
   const ownMatchingCardsCount = getMatchingSubjectCardsForCoordinator(
     allDocuments,
@@ -558,6 +561,16 @@ export const ZbiorczeEfektyForm: React.FC<Props> = ({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {onOpenInstructions && (
+                <button
+                  type="button"
+                  onClick={onOpenInstructions}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-blue-900 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-blue-900 shrink-0" />
+                  <span>Instrukcja koordynatora</span>
+                </button>
+              )}
               <input
                 ref={fileInputRef}
                 type="file"

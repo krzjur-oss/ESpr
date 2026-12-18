@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   Eye,
   FileDown,
@@ -54,6 +55,7 @@ interface DirectorSupervisionViewProps {
   isGeneratingPdf?: boolean;
   pdfProgress?: PdfExportProgress | null;
   onCancelPdf?: () => void;
+  onOpenInstructions?: () => void;
 }
 
 function formatClassesNoun(count: number): string {
@@ -90,6 +92,7 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
   isGeneratingPdf = false,
   pdfProgress = null,
   onCancelPdf,
+  onOpenInstructions,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sidebarTab, setSidebarTab] = useState<'classes' | 'teachers'>('classes');
@@ -257,6 +260,17 @@ export const DirectorSupervisionView: React.FC<DirectorSupervisionViewProps> = (
               <option value="I">Semestr I / śródroczne</option>
               <option value="II">Semestr II / roczne</option>
             </select>
+
+            {onOpenInstructions && (
+              <button
+                type="button"
+                onClick={onOpenInstructions}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-blue-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-blue-900 shrink-0" />
+                <span>Instrukcja nadzoru</span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -4,6 +4,18 @@ Wszystkie istotne zmiany w programie **E-Sprawozdania — Kreator Sprawozdań Sz
 
 ---
 
+## [1.8.14] — grudzień 2026
+
+**Wbudowane centrum instrukcji obsługi (Nauczyciel, Koordynator, Nadzór dyrektora)**
+
+Dodano interaktywną i drukowalną (A4 / PDF) instrukcję obsługi obejmującą pełny obieg dokumentów w placówce dla trzech ról szkolnych wraz ze skrótami kontekstowymi w odpowiednich modułach aplikacji.
+
+- **Zakładka `O programie → Instrukcja` i przełącznik ról:** Dodano komponent `InstructionGuideView` (`src/components/InstructionGuideView.tsx`) oraz dane instrukcji (`src/data/instructions.ts`) z przełącznikiem ról (**Nauczyciel**, **Koordynator**, **Nadzór dyrektora**), opisem pełnego obiegu pracy (od `Profilu` i 8 typów kart przez wysyłkę i odbiór paczek `.json` oraz rozwiązywanie różnic po `Nadzór dyrektora`, kopie `.json`/`.zip`, minimalizację danych RODO i aktualizacje PWA), mapą przekazywania paczek między rolami, porównaniem **Pobierz PDF** vs **Drukuj** oraz FAQ.
+- **Skróty kontekstowe w modułach:** Dodano przyciski otwierające właściwą rolę instrukcji bezpośrednio w `DocumentSidebar` (**Instrukcja obsługi** → Nauczyciel), w `ZbiorczeEfektyForm` przy ramce *Karty przedmiotowe otrzymane od nauczycieli* (**Instrukcja koordynatora** → Koordynator), w `DirectorSupervisionView` (**Instrukcja nadzoru** → Nadzór dyrektora) oraz w stopce aplikacji i sekcji `Informacje o programie`.
+- **Podgląd A4, wydruk dla rady pedagogicznej i eksport PDF:** Dodano szablon `InstructionPrintSheet` (`src/components/print/InstructionPrintSheet.tsx`) korzystający z `PaginatedA4Document` (marginesy `20 mm`, ochrona spójników `polishTypography.ts`, numeracja `str. X z Y` osobno dla każdej roli), umożliwiający podgląd, druk systemowy oraz bezpośredni zapis pliku PDF zarówno dla wybranej roli, jak i dla kompletu 3 ról.
+
+---
+
 ## [1.8.13] — grudzień 2026
 
 **Rzeczywisty podział stron A4 z numeracją, marginesy 20 mm oraz ochrona spójników**
